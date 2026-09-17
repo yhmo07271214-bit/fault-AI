@@ -30,3 +30,52 @@ export interface UploadedFile {
   size: number
   contentType?: string | null
 }
+
+export interface ParagraphBlock {
+  blockId: string
+  type: 'paragraph'
+  order: number
+  text: string
+}
+
+export interface RawMergeInfo {
+  gridSpan?: number | null
+  verticalMerge?: string | null
+  horizontalMerge?: string | null
+}
+
+export interface TableCell {
+  cellId: string
+  rowIndex: number
+  columnIndex: number
+  text: string
+  paragraphs: string[]
+  rowSpan: number
+  colSpan: number
+  merged: boolean
+  rawMerge?: RawMergeInfo | null
+}
+
+export interface TableRow {
+  rowIndex: number
+  cells: TableCell[]
+}
+
+export interface TableBlock {
+  blockId: string
+  type: 'table'
+  order: number
+  tableIndex: number
+  rowCount: number
+  columnCount: number
+  rows: TableRow[]
+}
+
+export type DocumentBlock = ParagraphBlock | TableBlock
+
+export interface ParsedDocument {
+  documentId: string
+  fileName: string
+  tableCount: number
+  blocks: DocumentBlock[]
+}

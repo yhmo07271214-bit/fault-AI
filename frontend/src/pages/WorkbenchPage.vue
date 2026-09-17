@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import EmptyPanel from '../components/EmptyPanel.vue'
-import { uploadWord } from '../api/files'
-import type { UploadedFile } from '../types/fault'
+import ParsedDocumentContent from '../components/ParsedDocumentContent.vue'
+import { parseWord } from '../api/documents'
+import type { ParsedDocument } from '../types/fault'
 
 type Tab = 'semantic' | 'flow' | 'xml'
 
 const input = ref<HTMLInputElement>()
 const selectedFile = ref<File | null>(null)
-const uploadedFile = ref<UploadedFile | null>(null)
+const parsedDocument = ref<ParsedDocument | null>(null)
 const activeTab = ref<Tab>('semantic')
 const uploading = ref(false)
 const feedback = ref('')
 const error = ref('')
 
 const fileSize = computed(() => {
-  const bytes = uploadedFile.value?.size ?? selectedFile.value?.size
+  const bytes = selectedFile.value?.size
   if (bytes === undefined) return ''
   return `${(bytes / 1024).toFixed(1)} KB`
 })
@@ -30,7 +31,7 @@ async function onFileChange(event: Event) {
 
   error.value = ''
   feedback.value = ''
-  uploadedFile.value = null
+  parsedDocument.value = null
   if (!file.name.toLowerCase().endsWith('.docx')) {
     selectedFile.value = null
     error.value = '仅支持 .docx 格式的 Word 文件。'
@@ -40,8 +41,10 @@ async function onFileChange(event: Event) {
   selectedFile.value = file
   uploading.value = true
   try {
-    uploadedFile.value = await uploadWord(file)
-    feedback.value = '上传成功：文件已完成基础接收，内容将在后续 Batch 解析。'
+    parsedDocument.value = await parseWord(file)
+    feedback.value = parsedDocument.value.tableCount > 0
+      ? '上传并解析成功：已保留 Word 原始段落与表格结构。'
+      : '上传并解析成功：当前 Word 未识别到表格。'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '上传失败，请稍后重试。'
   } finally {
@@ -56,7 +59,7 @@ function startRecognition() {
 
 function clearWorkspace() {
   selectedFile.value = null
-  uploadedFile.value = null
+  parsedDocument.value = null
   feedback.value = ''
   error.value = ''
   if (input.value) input.value.value = ''
@@ -84,10 +87,10 @@ const tabs: Array<{ id: Tab; label: string }> = [
       <input ref="input" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @change="onFileChange" />
       <button class="button primary" type="button" :disabled="uploading" @click="chooseFile">{{ uploading ? '上传中…' : '上传 Word' }}</button>
       <div class="file-status" aria-live="polite">
-        <span v-if="selectedFile" class="file-name">{{ uploadedFile?.originalFilename ?? selectedFile.name }}</span>
+        <span v-if="selectedFile" class="file-name">{{ parsedDocument?.fileName ?? selectedFile.name }}</span>
         <span v-else>尚未选择 Word 文件</span>
         <span v-if="fileSize" class="file-size">{{ fileSize }}</span>
-        <span v-if="uploadedFile" class="success-badge">已上传</span>
+        <span v-if="parsedDocument" class="success-badge">已解析</span>
       </div>
       <div class="toolbar-actions">
         <button class="button secondary" type="button" @click="startRecognition">开始识别</button>
@@ -99,7 +102,11 @@ const tabs: Array<{ id: Tab; label: string }> = [
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
     <section class="main-grid">
-      <EmptyPanel title="原始 Word / 表格区域" description="上传 Word 后在此展示解析出的原始表格" />
+      <section class="panel source-panel" aria-label="原始 Word / 表格区域">
+        <h2>原始 Word / 表格区域</h2>
+        <ParsedDocumentContent v-if="parsedDocument" :document="parsedDocument" />
+        <div v-else class="empty-state"><span class="empty-mark" aria-hidden="true">◇</span><p>上传 Word 后在此展示解析出的原始表格</p></div>
+      </section>
       <EmptyPanel title="AI 故障关系图区域" description="AI 识别后在此展示 Fault 拓扑关系" />
     </section>
 
