@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: fault-ai-backend
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+server:
+  error:
+    include-message: never

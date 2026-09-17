@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import EmptyPanel from '../components/EmptyPanel.vue'
+import { uploadWord } from '../api/files'
+import type { UploadedFile } from '../types/fault'
+
+type Tab = 'semantic' | 'flow' | 'xml'
+
+const input = ref<HTMLInputElement>()
+const selectedFile = ref<File | null>(null)
+const uploadedFile = ref<UploadedFile | null>(null)
+const activeTab = ref<Tab>('semantic')
+const uploading = ref(false)
+const feedback = ref('')
+const error = ref('')
+
+const fileSize = computed(() => {
+  const bytes = uploadedFile.value?.size ?? selectedFile.value?.size
+  if (bytes === undefined) return ''
+  return `${(bytes / 1024).toFixed(1)} KB`
+})
+
+function chooseFile() {
+  input.value?.click()
+}
+
+async function onFileChange(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  error.value = ''
+  feedback.value = ''
+  uploadedFile.value = null
+  if (!file.name.toLowerCase().endsWith('.docx')) {
+    selectedFile.value = null
+    error.value = '仅支持 .docx 格式的 Word 文件。'
+    return
+  }
+
+  selectedFile.value = file
+  uploading.value = true
+  try {
+    uploadedFile.value = await uploadWord(file)
+    feedback.value = '上传成功：文件已完成基础接收，内容将在后续 Batch 解析。'
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '上传失败，请稍后重试。'
+  } finally {
+    uploading.value = false
+  }
+}
+
+function startRecognition() {
+  error.value = ''
+  feedback.value = '功能将在后续 Batch 接入。'
+}
+
+function clearWorkspace() {
+  selectedFile.value = null
+  uploadedFile.value = null
+  feedback.value = ''
+  error.value = ''
+  if (input.value) input.value.value = ''
+}
+
+const tabs: Array<{ id: Tab; label: string }> = [
+  { id: 'semantic', label: 'AI 语义结果' },
+  { id: 'flow', label: 'Canonical Fault Flow' },
+  { id: 'xml', label: 'Fault XML' },
+]
+</script>
+
+<template>
+  <main class="workbench">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">TECHNICAL DEMO · BATCH 0</p>
+        <h1>Fault AI 技术验证</h1>
+        <p class="subtitle">面向随机 Word 故障表格的 AI 语义理解验证工作台</p>
+      </div>
+      <span class="stage">工程骨架</span>
+    </header>
+
+    <section class="toolbar" aria-label="文件操作">
+      <input ref="input" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @change="onFileChange" />
+      <button class="button primary" type="button" :disabled="uploading" @click="chooseFile">{{ uploading ? '上传中…' : '上传 Word' }}</button>
+      <div class="file-status" aria-live="polite">
+        <span v-if="selectedFile" class="file-name">{{ uploadedFile?.originalFilename ?? selectedFile.name }}</span>
+        <span v-else>尚未选择 Word 文件</span>
+        <span v-if="fileSize" class="file-size">{{ fileSize }}</span>
+        <span v-if="uploadedFile" class="success-badge">已上传</span>
+      </div>
+      <div class="toolbar-actions">
+        <button class="button secondary" type="button" @click="startRecognition">开始识别</button>
+        <button class="button ghost" type="button" @click="clearWorkspace">清空</button>
+      </div>
+    </section>
+
+    <p v-if="feedback" class="notice success" role="status">{{ feedback }}</p>
+    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+
+    <section class="main-grid">
+      <EmptyPanel title="原始 Word / 表格区域" description="上传 Word 后在此展示解析出的原始表格" />
+      <EmptyPanel title="AI 故障关系图区域" description="AI 识别后在此展示 Fault 拓扑关系" />
+    </section>
+
+    <section class="results" aria-label="结果区域">
+      <div class="tabs" role="tablist" aria-label="预留结果">
+        <button v-for="tab in tabs" :key="tab.id" class="tab" :class="{ active: activeTab === tab.id }" type="button" role="tab" :aria-selected="activeTab === tab.id" @click="activeTab = tab.id">{{ tab.label }}</button>
+      </div>
+      <div class="tab-panel" role="tabpanel">
+        <span class="empty-mark" aria-hidden="true">◇</span>
+        <p>{{ tabs.find((tab) => tab.id === activeTab)?.label }}将在后续 Batch 填充。</p>
+      </div>
+    </section>
+  </main>
+</template>
