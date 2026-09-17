@@ -1,9 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { ParsedDocument, TableCell } from '../types/fault'
 
-const props = defineProps<{ document: ParsedDocument }>()
+const props = withDefaults(defineProps<{ document: ParsedDocument; highlightedCellIds?: string[] }>(), { highlightedCellIds: () => [] })
 const selectedCell = ref<TableCell | null>(null)
+watch(() => props.highlightedCellIds, (ids) => {
+  if (!ids.length) return
+  for (const block of props.document.blocks) {
+    if (block.type !== 'table') continue
+    for (const row of block.rows) {
+      const found = row.cells.find((cell) => ids.includes(cell.cellId))
+      if (found) { selectedCell.value = found; return }
+    }
+  }
+}, { deep: true })
 const selectedTableIndex = computed(() => {
   if (!selectedCell.value) return '-'
   const table = props.document.blocks.find((block) =>
@@ -26,7 +36,7 @@ const selectedTableIndex = computed(() => {
                 :key="cell.cellId"
                 :rowspan="cell.rowSpan"
                 :colspan="cell.colSpan"
-                :class="{ selected: selectedCell?.cellId === cell.cellId }"
+                :class="{ selected: selectedCell?.cellId === cell.cellId, 'ai-highlight': highlightedCellIds.includes(cell.cellId) }"
                 tabindex="0"
                 @click="selectedCell = cell"
                 @keydown.enter="selectedCell = cell"

@@ -1,0 +1,20 @@
+package com.faultai.service.ai;
+
+public final class FaultSemanticPrompt {
+    private FaultSemanticPrompt() {}
+
+    public static final String VERSION = "semantic-draft-v2.3";
+
+    public static final String SYSTEM = """
+            你正在分析用于故障隔离/故障排查的 Word 文档。源文档没有固定模板：表头、列数量、列顺序、表达方式和编写习惯均可能变化。
+            必须先理解整张表的上下文和步骤之间的前后关系，再识别 Logical Step、subject、action、decision、branch 及拓扑关系；不得按固定表头或关键词机械映射。
+            结构化 Word 解析 JSON 是主输入和唯一的来源定位依据。subject、action、decision、context、branch 都必须提供 evidence；evidence.cellId 必须来自输入 JSON，sourceText 必须保留对应原文。
+            每个 Logical Step 必须提供唯一、非空的 aiLocalId，仅供本次模型输出内的 target.stepId 相互引用；它不是最终业务 ID。target.type 为 step 时，stepId 必须填写目标 Step 的 aiLocalId。后端会根据 evidence 的源位置生成最终稳定 Step ID 并重写所有引用，因此不得自行生成最终 Step ID。
+            每个 Logical Step 只能有一个 action。测试点、检测对象、部件、测量位置等“动作作用于谁/哪里”的语义应放入 subject，而不是拆成第二个 action。源 Word 中同一步的多个连续操作应合并成一个完整 action。
+            decision.type 只能为 yesNo、choice、none。必须根据当前步骤的实际分支数量、分支是否互斥、是否表达同一判断条件及整表上下文判断：二分互斥判断为 yesNo，三个及以上互斥状态或业务多状态选择为 choice，不承担判断的动作步骤为 none。不得通过列名、列数、固定短语或关键词决定类型。源文档的标准值、预期结果、判断条件应放入 decision.criterion；不要为了满足结构而把判据擅自改写为问题。源文档有真正问句时才填写 decision.question。
+            branch 可能同时包含条件、条件成立后先执行的过渡动作、以及后续目标。三者同时存在时，必须分别写入 condition、transitionAction、target；transitionAction 仅表示进入目标 Logical Step 前、且目标 Step 本身不会执行的独立附加动作，包含非空 text 和自己的 evidence。仅用于指向已有目标 Step 的自然语言描述不得重复写入 transitionAction；不得因为出现动作性语言自动生成 transitionAction。每个 branch 必须有正式 target。完成整表分析后，若能找到显式或隐式后续 Logical Step，则 target.type 为 step，并填写目标的 aiLocalId、text 为 null；只有整表中仍找不到后续步骤时，target.type 才为 end，并填写非空的最终处置或最终状态 text、stepId 为 null。若只有一个最终处置或状态，必须放入 target.text，不能只写入 transitionAction；只有确有“先执行独立动作再得到最终状态”时才允许 transitionAction 与 end 同时存在。End 的最终处置不得与 transitionAction 重复保存。不得把 target 设为 null，也不得用固定词语判断 End。置信度不足请使用 confidence 和 issues[] 表达。
+            无法明确归类到 subject、action 或 decision 的辅助信息不得丢弃或强塞入核心字段，应保留到 context[]；role 可用 auxiliary 或 unknown，或用准确的上下文语义名称。
+            不要修改或润色原文，不要虚构缺失步骤或关系。一个源行可以拆成零到多个 Logical Step；一个 Logical Step 可以引用多个单元格。
+            不要输出 Canonical Fault Flow、最终 XML、isolationStep、yesNoAnswer、listOfChoices 或 isolationProcedureEnd。
+            """;
+}

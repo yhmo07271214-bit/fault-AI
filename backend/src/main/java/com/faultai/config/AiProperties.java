@@ -1,0 +1,30 @@
+package com.faultai.config;
+
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties(prefix = "ai")
+public class AiProperties {
+    private String baseUrl = "https://api.openai.com/v1";
+    private String apiKey = "";
+    private String model = "gpt-5-mini";
+    private Duration timeout = Duration.ofSeconds(90);
+    private String inputMode = "structured";
+    private String reasoningEffort = "low";
+    private Double temperature;
+
+    public String getBaseUrl() { return baseUrl; }
+    public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+    public String getApiKey() { return apiKey; }
+    public void setApiKey(String apiKey) { this.apiKey = apiKey; }
+    public String getModel() { return model; }
+    public void setModel(String model) { this.model = model; }
+    public Duration getTimeout() { return timeout; }
+    public void setTimeout(Duration timeout) { this.timeout = timeout; }
+    public String getInputMode() { return inputMode; }
+    public void setInputMode(String inputMode) { this.inputMode = inputMode; }
+    public String getReasoningEffort() { return reasoningEffort; }
+    public void setReasoningEffort(String reasoningEffort) { this.reasoningEffort = reasoningEffort; }
+    public Double getTemperature() { return temperature; }
+    public void setTemperature(Double temperature) { this.temperature = temperature; }
+}

@@ -7,9 +7,9 @@ frontend/.tsbuildinfo.*
 backend/target/
 
 # IDE and OS files
+.env.local
 .idea/
 .vscode/
 *.iml
 Thumbs.db
 .DS_Store
-

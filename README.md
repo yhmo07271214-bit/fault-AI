@@ -10,6 +10,7 @@
 - 前端上传后显示服务端返回的文件元信息与基础错误提示。
 - 使用 Apache POI XWPF 解析 `.docx` 的原始段落、表格、行、单元格与可用的合并信息。
 - 保留 Word 顶层段落和表格的原始顺序；前端可展示原文、空单元格和可还原的合并单元格，并可点击查看单元格来源位置。
+- 通过可配置 AI 客户端以结构化 Word 解析 JSON 为主输入，生成并校验可追溯的 Fault Semantic Draft；后端根据 action evidence 的源单元格位置生成稳定 Step ID 并重写目标引用，返回用于多次识别比较的 Topology Fingerprint；分支可保留条件、过渡动作及精确目标，校验器会提示孤立、无 End 和有环拓扑；前端支持保留回边的关系图、结构化视图、JSON 视图和 evidence 高亮。
 
 ## 启动
 
@@ -32,13 +33,14 @@ mvn spring-boot:run
 
 默认地址为 `http://localhost:8080`。可通过 `GET /api/health` 检查服务状态。
 
+AI 通过后端环境变量配置：`AI_API_KEY`（同时兼容 `OPENAI_API_KEY`）、`AI_BASE_URL`、`AI_MODEL`、`AI_TIMEOUT`、`AI_INPUT_MODE`、`AI_REASONING_EFFORT`，以及可选的 `AI_TEMPERATURE`。默认使用 `structured` 模式；目前 `hybrid` 会明确回退为结构化输入。使用 DeepSeek Responses API 时，`AI_REASONING_EFFORT` 可为 `none`、`low`、`high` 或 `max`，默认 `low`。每次调用会在后端应用日志记录请求时间、model、实际 reasoning_effort、temperature（未配置时标记为 `not_configured`）、input_mode、prompt_version 和耗时；不记录 API Key、Word 原文或模型完整响应。
+
 ## 当前未实现
 
-- AI 语义识别、自然语言规则或关键词/正则映射。
-- 故障关系生成、Canonical Fault Flow、流程图预览。
+- Canonical Fault Flow。
 - Fault XML 生成和 XSD 校验。
 - 数据库、登录、权限与持久化。
 
 ## 后续计划
 
-下一批将在不预设 Word 表头或固定模板的前提下，在已提取的原始结构上开展 AI 语义识别；当前实现不包含任何 Fault 业务判断。
+下一批将在不预设 Word 表头或固定模板的前提下，将 AI Semantic Draft 归一为 Canonical Fault Flow；当前实现不生成 XML 或最终流程模型。

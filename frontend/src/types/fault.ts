@@ -79,3 +79,78 @@ export interface ParsedDocument {
   tableCount: number
   blocks: DocumentBlock[]
 }
+
+export interface Evidence {
+  cellId: string
+  sourceText: string
+}
+
+export interface DocumentSummary {
+  faultCode: string | null
+  faultDescription: string | null
+}
+
+export interface SemanticAction {
+  text: string
+  evidence: Evidence[]
+}
+
+export interface SemanticSubject {
+  text: string
+  evidence: Evidence[]
+}
+
+export interface SemanticDecision {
+  type: 'yesNo' | 'choice' | 'none'
+  question: string | null
+  criterion: string | null
+  evidence: Evidence[]
+}
+
+export interface SemanticContext {
+  role: string
+  text: string
+  evidence: Evidence[]
+}
+
+export interface BranchTarget {
+  type: 'step' | 'end'
+  stepId: string | null
+  text: string | null
+}
+
+export interface SemanticBranch {
+  condition: string
+  transitionAction: SemanticAction | null
+  target: BranchTarget
+  evidence: Evidence[]
+  confidence: number | null
+  issues: string[]
+}
+
+export interface LogicalStep {
+  id: string
+  aiLocalId: string | null
+  sourceStepLabel: string | null
+  subject: SemanticSubject | null
+  action: SemanticAction
+  decision: SemanticDecision
+  branches: SemanticBranch[]
+  context: SemanticContext[]
+  confidence: number | null
+  issues: string[]
+}
+
+export interface FaultSemanticDraft {
+  documentSummary: DocumentSummary
+  steps: LogicalStep[]
+  issues: string[]
+}
+
+export interface RecognitionResponse {
+  draft: FaultSemanticDraft
+  usedInputMode: string
+  inputModeNote: string
+  rawModelResponse: string
+  semanticTopologyFingerprint: string
+}

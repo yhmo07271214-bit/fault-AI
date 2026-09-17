@@ -1,6 +1,8 @@
 spring:
   application:
     name: fault-ai-backend
+  config:
+    import: optional:file:../.env.local[.properties],optional:file:.env.local[.properties]
   servlet:
     multipart:
       max-file-size: 20MB
@@ -8,3 +10,11 @@ spring:
 server:
   error:
     include-message: never
+ai:
+  base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+  api-key: ${AI_API_KEY:${OPENAI_API_KEY:}}
+  model: ${AI_MODEL:gpt-5-mini}
+  timeout: ${AI_TIMEOUT:PT90S}
+  input-mode: ${AI_INPUT_MODE:structured}
+  reasoning-effort: ${AI_REASONING_EFFORT:low}
+  temperature: ${AI_TEMPERATURE:}
