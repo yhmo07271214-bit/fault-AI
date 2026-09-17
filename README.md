@@ -11,6 +11,7 @@
 - 使用 Apache POI XWPF 解析 `.docx` 的原始段落、表格、行、单元格与可用的合并信息。
 - 保留 Word 顶层段落和表格的原始顺序；前端可展示原文、空单元格和可还原的合并单元格，并可点击查看单元格来源位置。
 - 通过可配置 AI 客户端以结构化 Word 解析 JSON 为主输入，生成并校验可追溯的 Fault Semantic Draft；后端根据 action evidence 的源单元格位置生成稳定 Step ID 并重写目标引用，返回用于多次识别比较的 Topology Fingerprint；分支可保留条件、过渡动作及精确目标，校验器会提示孤立、无 End 和有环拓扑；前端支持保留回边的关系图、结构化视图、JSON 视图和 evidence 高亮。
+- “开始识别”会在后端依次完成 Semantic Validator 与纯确定性 Canonical Builder：若存在结构化 blocking Semantic Issue，则保留 Semantic Draft 并停止；否则自动生成 Canonical Fault Flow。Canonical 页签只查看本次识别已生成的结果，不会再次发起构建。
 
 ## 启动
 
@@ -37,10 +38,9 @@ AI 通过后端环境变量配置：`AI_API_KEY`（同时兼容 `OPENAI_API_KEY`
 
 ## 当前未实现
 
-- Canonical Fault Flow。
 - Fault XML 生成和 XSD 校验。
 - 数据库、登录、权限与持久化。
 
 ## 后续计划
 
-下一批将在不预设 Word 表头或固定模板的前提下，将 AI Semantic Draft 归一为 Canonical Fault Flow；当前实现不生成 XML 或最终流程模型。
+下一批将以 Canonical Fault Flow 为唯一输入生成 Fault XML；当前实现不生成 XML 或最终 XML 模型。

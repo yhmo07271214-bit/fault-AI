@@ -34,7 +34,7 @@ const graph = computed(() => {
           id: `edge-${step.id}-${branchIndex}-${branch.target.type}-${targetId}`,
           from: step.id,
           to: targetId,
-          label: branch.condition,
+          label: branch.condition ?? '条件待确认',
           evidence: branch.evidence,
           transitionText: branch.transitionAction?.text ?? null,
           transitionEvidence: branch.transitionAction?.evidence ?? [],

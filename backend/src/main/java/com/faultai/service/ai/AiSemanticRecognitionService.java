@@ -3,8 +3,14 @@ package com.faultai.service.ai;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faultai.config.AiProperties;
 import com.faultai.dto.document.ParsedDocumentResponse;
+import com.faultai.dto.canonical.CanonicalFaultFlow;
 import com.faultai.dto.semantic.FaultSemanticDraft;
 import com.faultai.dto.semantic.RecognitionResponse;
+import com.faultai.dto.semantic.SemanticIssue;
+import com.faultai.service.canonical.CanonicalBuildException;
+import com.faultai.service.canonical.CanonicalFaultFlowBuilder;
+import com.faultai.service.debug.DebugTrace;
+import com.faultai.service.debug.DebugTraceContext;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +22,7 @@ public class AiSemanticRecognitionService {
     private final AiProperties properties;
     private final StableStepIdNormalizer stableStepIdNormalizer;
     private final TopologyFingerprint topologyFingerprint;
+    private final CanonicalFaultFlowBuilder canonicalFaultFlowBuilder;
 
     public AiSemanticRecognitionService(
             AiModelClient aiModelClient,
@@ -23,7 +30,8 @@ public class AiSemanticRecognitionService {
             ObjectMapper objectMapper,
             AiProperties properties,
             StableStepIdNormalizer stableStepIdNormalizer,
-            TopologyFingerprint topologyFingerprint
+            TopologyFingerprint topologyFingerprint,
+            CanonicalFaultFlowBuilder canonicalFaultFlowBuilder
     ) {
         this.aiModelClient = aiModelClient;
         this.validator = validator;
@@ -31,34 +39,85 @@ public class AiSemanticRecognitionService {
         this.properties = properties;
         this.stableStepIdNormalizer = stableStepIdNormalizer;
         this.topologyFingerprint = topologyFingerprint;
+        this.canonicalFaultFlowBuilder = canonicalFaultFlowBuilder;
     }
 
     public RecognitionResponse recognize(ParsedDocumentResponse document) {
-        String rawResponse = aiModelClient.recognize(FaultSemanticPrompt.SYSTEM, document);
+        DebugTrace trace = DebugTrace.start(document);
+        DebugTraceContext.set(trace);
+        trace.stage(1, "WORD_PARSE");
+        trace.line("fileName=" + document.fileName() + "\nfileSize=" + document.fileSize() + "\nblocks=" + document.blocks().size() + "\ntables=" + document.tableCount());
+        trace.json("Word Parse Result", document, objectMapper);
+        String rawResponse = null;
         try {
-            FaultSemanticDraft draft = stableStepIdNormalizer.normalize(
-                    objectMapper.readValue(rawResponse, FaultSemanticDraft.class), rawResponse);
+            rawResponse = aiModelClient.recognize(FaultSemanticPrompt.SYSTEM, document);
+            trace.stage(4, "RAW_AI_RESPONSE");
+            trace.line("rawModelResponse:\n" + rawResponse);
+            trace.stage(5, "JSON_PARSE_SCHEMA_VALIDATION");
+            trace.line("raw JSON valid=true");
+            FaultSemanticDraft beforeNormalize = objectMapper.readValue(rawResponse, FaultSemanticDraft.class);
+            trace.line("DTO deserialization=true\nSchema validation=provider structured-output constraint accepted; local structural validation follows.");
+            trace.stage(6, "SEMANTIC_DRAFT_BEFORE_STABLE_ID_NORMALIZE");
+            trace.json("Semantic Draft Before Stable-ID Normalize", beforeNormalize, objectMapper);
+            FaultSemanticDraft draft = stableStepIdNormalizer.normalize(beforeNormalize, rawResponse);
             SemanticDraftValidator.ValidationResult validation = validator.validate(draft, document);
             if (validation.hasErrors()) {
+                trace.stage(8, "SEMANTIC_VALIDATOR");
+                trace.line("structuralErrors:\n" + String.join("\n", validation.errors()));
                 throw new InvalidSemanticDraftException("AI 返回结果未通过结构校验。", rawResponse, validation.errors(), null);
             }
             draft = withTopologyIssues(draft, validation.topologyIssues());
+            trace.stage(9, "SEMANTIC_GATE_DECISION");
+            trace.json("Semantic Issue Summaries", validation.issueSummaries(), objectMapper);
             String requestedMode = properties.getInputMode() == null ? "structured" : properties.getInputMode().trim().toLowerCase();
             String note = "hybrid".equals(requestedMode)
                     ? "当前客户端未启用原始 Word 文件传输，已回退为 structured。"
                     : "结构化解析 JSON 作为主输入。";
-            return new RecognitionResponse(draft, "structured", note, rawResponse, topologyFingerprint.create(draft));
+            CanonicalFaultFlow canonicalFlow = null;
+            String semanticStatus = validation.hasBlockingIssues() ? "REVIEW_REQUIRED" : "READY";
+            String canonicalStatus = "FAILED";
+            List<String> canonicalIssues = List.of();
+            if (validation.hasBlockingIssues()) {
+                trace.line("SEMANTIC_GATE = REVIEW_REQUIRED");
+                validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity()))
+                        .forEach(item -> trace.line("REVIEW_REQUIRED code=" + item.code() + " stepId=" + item.stepId() + " branchIndex=" + item.branchIndex() + " message=" + item.message()));
+            } else {
+                trace.line("SEMANTIC_GATE = READY");
+            }
+            trace.line("SEMANTIC_RESULT_STATUS=" + semanticStatus + " reviewIssueCount=" + validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity())).count() + " fatalIssueCount=" + validation.errors().size());
+            trace.stage(10, "CANONICAL_BUILD");
+            trace.line("Canonical Build START\ninputSemanticFingerprint=" + topologyFingerprint.create(draft));
+            try {
+                canonicalFlow = canonicalFaultFlowBuilder.build(draft, document);
+                canonicalStatus = canonicalFlow.status();
+                trace.json("Canonical Builder Output", canonicalFlow, objectMapper);
+                canonicalFlow.steps().stream().filter(step -> step.derived()).forEach(step -> trace.line(
+                        "DERIVED_STEP sourceBranch=" + step.derivation().sourceBranchId() + " baseTargetStep=" + step.derivation().baseStepId()
+                                + " transitionAction=" + step.derivation().transitionAction() + " derivedStepId=" + step.id() + " derivedAction=" + step.action().text()));
+                canonicalFlow.ends().forEach(end -> trace.line("CANONICAL_END id=" + end.id() + " action=" + end.actionText()));
+                trace.line("CANONICAL_STATUS=" + canonicalStatus + " reviewIssueCount=" + canonicalFlow.reviewIssues().size() + " fatalIssueCount=0\ncanonicalFingerprint=" + canonicalFlow.fingerprint() + "\nCanonical Validator=PASS");
+            } catch (CanonicalBuildException exception) {
+                canonicalIssues = exception.getIssues();
+                trace.line("CANONICAL_STATUS=FAILED reviewIssueCount=" + validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity())).count() + " fatalIssueCount=" + canonicalIssues.size() + "\nCanonical Build FAILED\n" + String.join("\n", canonicalIssues));
+            }
+            return new RecognitionResponse(draft, "structured", note, rawResponse, topologyFingerprint.create(draft), semanticStatus, canonicalFlow, canonicalStatus, canonicalIssues, validation.issueSummaries(), trace.requestId(), trace.fileName());
         } catch (InvalidSemanticDraftException exception) {
+            trace.line("SEMANTIC_RESULT_STATUS=FAILED reviewIssueCount=0 fatalIssueCount=" + exception.getIssues().size() + "\nRecognition failed: " + exception.getMessage());
             throw exception;
         } catch (Exception exception) {
+            trace.stage(5, "JSON_PARSE_SCHEMA_VALIDATION");
+            trace.line("SEMANTIC_RESULT_STATUS=FAILED reviewIssueCount=0 fatalIssueCount=1\nraw JSON valid=false\nexception=" + exception.getClass().getSimpleName() + "\nmessage=" + exception.getMessage());
             throw new InvalidSemanticDraftException("AI 返回的内容不是可用的 Fault Semantic Draft JSON。", rawResponse,
                     List.of("无法将模型输出解析为预期 JSON。"), exception);
+        } finally {
+            DebugTraceContext.clear();
+            trace.close();
         }
     }
 
-    private FaultSemanticDraft withTopologyIssues(FaultSemanticDraft draft, List<String> topologyIssues) {
+    private FaultSemanticDraft withTopologyIssues(FaultSemanticDraft draft, List<SemanticIssue> topologyIssues) {
         if (topologyIssues.isEmpty()) return draft;
-        List<String> issues = new java.util.ArrayList<>();
+        List<SemanticIssue> issues = new java.util.ArrayList<>();
         if (draft.issues() != null) issues.addAll(draft.issues());
         issues.addAll(topologyIssues);
         return new FaultSemanticDraft(draft.documentSummary(), draft.steps(), List.copyOf(issues));

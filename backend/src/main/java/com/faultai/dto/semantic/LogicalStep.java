@@ -12,5 +12,5 @@ public record LogicalStep(
         List<SemanticBranch> branches,
         List<SemanticContext> context,
         Double confidence,
-        List<String> issues
+        List<SemanticIssue> issues
 ) {}

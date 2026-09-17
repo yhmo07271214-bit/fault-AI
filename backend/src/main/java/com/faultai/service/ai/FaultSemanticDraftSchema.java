@@ -29,23 +29,24 @@ public final class FaultSemanticDraftSchema {
                           "action": {"type": "object", "additionalProperties": false, "required": ["text", "evidence"], "properties": {"text": {"type": "string"}, "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}}}},
                           "decision": {"type": "object", "additionalProperties": false, "required": ["type", "question", "criterion", "evidence"], "properties": {"type": {"type": "string", "enum": ["yesNo", "choice", "none"]}, "question": {"type": ["string", "null"]}, "criterion": {"type": ["string", "null"]}, "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}}}},
                           "branches": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["condition", "transitionAction", "target", "evidence", "confidence", "issues"], "properties": {
-                            "condition": {"type": "string"},
+                            "condition": {"type": ["string", "null"]},
                             "transitionAction": {"type": ["object", "null"], "additionalProperties": false, "required": ["text", "evidence"], "properties": {"text": {"type": "string"}, "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}}}},
-                            "target": {"type": "object", "additionalProperties": false, "required": ["type", "stepId", "text"], "properties": {"type": {"type": "string", "enum": ["step", "end"]}, "stepId": {"type": ["string", "null"]}, "text": {"type": ["string", "null"]}}},
+                            "target": {"type": "object", "additionalProperties": false, "required": ["type", "stepId", "text", "candidateStepIds"], "properties": {"type": {"type": "string", "enum": ["step", "end", "unresolved"]}, "stepId": {"type": ["string", "null"]}, "text": {"type": ["string", "null"]}, "candidateStepIds": {"type": "array", "items": {"type": "string"}}}},
                             "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
                             "confidence": {"type": ["number", "null"]},
-                            "issues": {"type": "array", "items": {"type": "string"}}
+                            "issues": {"type": "array", "items": {"$ref": "#/$defs/semanticIssue"}}
                           }}},
                           "context": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["role", "text", "evidence"], "properties": {"role": {"type": "string"}, "text": {"type": "string"}, "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}}}}},
                           "confidence": {"type": ["number", "null"]},
-                          "issues": {"type": "array", "items": {"type": "string"}}
+                          "issues": {"type": "array", "items": {"$ref": "#/$defs/semanticIssue"}}
                         }
                       }
                     },
-                    "issues": {"type": "array", "items": {"type": "string"}}
+                    "issues": {"type": "array", "items": {"$ref": "#/$defs/semanticIssue"}}
                   },
                   "$defs": {
-                    "evidence": {"type": "object", "additionalProperties": false, "required": ["cellId", "sourceText"], "properties": {"cellId": {"type": "string"}, "sourceText": {"type": "string"}}}
+                    "evidence": {"type": "object", "additionalProperties": false, "required": ["cellId", "sourceText"], "properties": {"cellId": {"type": "string"}, "sourceText": {"type": "string"}}},
+                    "semanticIssue": {"type": "object", "additionalProperties": false, "required": ["code", "severity", "message"], "properties": {"code": {"type": "string"}, "severity": {"type": "string", "enum": ["info", "warning", "blocking"]}, "message": {"type": "string"}}}
                   }
                 }
                 """);

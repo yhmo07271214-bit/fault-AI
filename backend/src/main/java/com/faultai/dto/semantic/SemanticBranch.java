@@ -8,5 +8,5 @@ public record SemanticBranch(
         BranchTarget target,
         List<Evidence> evidence,
         Double confidence,
-        List<String> issues
+        List<SemanticIssue> issues
 ) {}

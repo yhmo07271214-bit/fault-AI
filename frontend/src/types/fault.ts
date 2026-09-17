@@ -76,6 +76,7 @@ export type DocumentBlock = ParagraphBlock | TableBlock
 export interface ParsedDocument {
   documentId: string
   fileName: string
+  fileSize: number
   tableCount: number
   blocks: DocumentBlock[]
 }
@@ -83,6 +84,18 @@ export interface ParsedDocument {
 export interface Evidence {
   cellId: string
   sourceText: string
+}
+
+export interface SemanticIssue {
+  code: string
+  severity: 'info' | 'warning' | 'blocking'
+  message: string
+}
+
+export interface SemanticIssueSummary extends SemanticIssue {
+  stepId: string | null
+  branchIndex: number | null
+  sourceRefs: Evidence[]
 }
 
 export interface DocumentSummary {
@@ -114,18 +127,19 @@ export interface SemanticContext {
 }
 
 export interface BranchTarget {
-  type: 'step' | 'end'
+  type: 'step' | 'end' | 'unresolved'
   stepId: string | null
   text: string | null
+  candidateStepIds: string[]
 }
 
 export interface SemanticBranch {
-  condition: string
+  condition: string | null
   transitionAction: SemanticAction | null
   target: BranchTarget
   evidence: Evidence[]
   confidence: number | null
-  issues: string[]
+  issues: SemanticIssue[]
 }
 
 export interface LogicalStep {
@@ -138,13 +152,13 @@ export interface LogicalStep {
   branches: SemanticBranch[]
   context: SemanticContext[]
   confidence: number | null
-  issues: string[]
+  issues: SemanticIssue[]
 }
 
 export interface FaultSemanticDraft {
   documentSummary: DocumentSummary
   steps: LogicalStep[]
-  issues: string[]
+  issues: SemanticIssue[]
 }
 
 export interface RecognitionResponse {
@@ -153,4 +167,94 @@ export interface RecognitionResponse {
   inputModeNote: string
   rawModelResponse: string
   semanticTopologyFingerprint: string
+  semanticStatus: 'READY' | 'REVIEW_REQUIRED'
+  canonicalFlow: CanonicalFaultFlow | null
+  canonicalStatus: 'READY' | 'REVIEW_REQUIRED' | 'FAILED'
+  canonicalIssues: string[]
+  semanticIssues: SemanticIssueSummary[]
+  requestId: string
+  debugLogFileName: string | null
+}
+
+export interface CanonicalComponent {
+  type: string
+  text: string
+  sourceRefs: Evidence[]
+}
+
+export interface CanonicalAction {
+  text: string
+  components: CanonicalComponent[]
+}
+
+export interface CanonicalDecision {
+  type: 'yesNo' | 'choice'
+  questionText: string
+  sourceQuestion: string | null
+  criterion: string | null
+}
+
+export interface CanonicalTarget {
+  type: 'step' | 'end' | 'unresolved'
+  id: string | null
+  candidateTargets: string[]
+}
+
+export interface CanonicalBranch {
+  id: string
+  condition: string | null
+  target: CanonicalTarget
+  sourceRefs: Evidence[]
+  confidence: number | null
+  reviewStatus: 'READY' | 'REVIEW_REQUIRED'
+  reviewIssues: SemanticIssueSummary[]
+}
+
+export interface CanonicalDerivation {
+  type: string
+  baseStepId: string
+  sourceBranchId: string
+  transitionAction: string
+  sourceRefs: Evidence[]
+}
+
+export interface CanonicalStep {
+  id: string
+  sourceLogicalStepId: string
+  derived: boolean
+  derivation: CanonicalDerivation | null
+  action: CanonicalAction
+  decision: CanonicalDecision
+  branches: CanonicalBranch[]
+  sourceRefs: Evidence[]
+  confidence: number | null
+  reviewStatus: 'READY' | 'REVIEW_REQUIRED'
+  reviewIssues: SemanticIssueSummary[]
+}
+
+export interface CanonicalEnd {
+  id: string
+  actionText: string
+  components: CanonicalComponent[]
+  sourceBranchId: string
+  sourceRefs: Evidence[]
+}
+
+export interface CanonicalSourceMapEntry {
+  canonicalId: string
+  sourceLogicalStepId: string
+  sourceBranchId: string | null
+  sourceRefs: Evidence[]
+}
+
+export interface CanonicalFaultFlow {
+  documentSummary: DocumentSummary
+  entryStepId: string
+  steps: CanonicalStep[]
+  ends: CanonicalEnd[]
+  issues: string[]
+  sourceMap: CanonicalSourceMapEntry[]
+  fingerprint: string
+  status: 'READY' | 'REVIEW_REQUIRED'
+  reviewIssues: SemanticIssueSummary[]
 }

@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.faultai.config.AiProperties;
 import com.faultai.dto.document.ParsedDocumentResponse;
+import com.faultai.service.debug.DebugTrace;
+import com.faultai.service.debug.DebugTraceContext;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,6 +41,14 @@ public class HttpAiModelClient implements AiModelClient {
         try {
             Instant requestTime = Instant.now();
             long startedAtNanos = System.nanoTime();
+            DebugTrace trace = DebugTraceContext.current();
+            if (trace != null) {
+                trace.stage(2, "AI_REQUEST_CONFIG");
+                trace.line("AI_MODEL=" + properties.getModel() + "\nAI_BASE_URL_HOST=" + DebugTrace.hostOnly(properties.getBaseUrl())
+                        + "\nAI_INPUT_MODE=" + properties.getInputMode() + "\nAI_REASONING_EFFORT=" + loggedReasoningEffort()
+                        + "\ntemperature=" + loggedTemperature() + "\ntimeout=" + properties.getTimeout() + "\npromptVersion=" + FaultSemanticPrompt.VERSION
+                        + "\nAPI_KEY=<not logged>");
+            }
             ObjectNode requestBody = objectMapper.createObjectNode();
             requestBody.put("model", properties.getModel());
             requestBody.put("store", false);
@@ -61,6 +71,11 @@ public class HttpAiModelClient implements AiModelClient {
                 format.put("strict", true);
             }
             format.set("schema", FaultSemanticDraftSchema.json(objectMapper));
+            if (trace != null) {
+                trace.stage(3, "FINAL_AI_PROMPT_REQUEST_PAYLOAD");
+                trace.line("System Prompt:\n" + systemPrompt);
+                trace.json("JSON Schema / Structured Request Payload", requestBody, objectMapper);
+            }
 
             HttpRequest request = HttpRequest.newBuilder(URI.create(normalizeBaseUrl(properties.getBaseUrl()) + "/responses"))
                     .timeout(properties.getTimeout())
@@ -70,6 +85,10 @@ public class HttpAiModelClient implements AiModelClient {
                     .build();
             HttpResponse<String> response = HttpClient.newBuilder().connectTimeout(properties.getTimeout()).build()
                     .send(request, HttpResponse.BodyHandlers.ofString());
+            if (trace != null) {
+                trace.stage(4, "RAW_AI_PROVIDER_RESPONSE");
+                trace.line(response.body());
+            }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 String detail = upstreamErrorMessage(response.body());
                 log.warn("AI service returned HTTP {}: {}", response.statusCode(), detail);

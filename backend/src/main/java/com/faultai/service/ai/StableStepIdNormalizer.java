@@ -16,6 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import com.faultai.service.debug.DebugTrace;
+import com.faultai.service.debug.DebugTraceContext;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Replaces model-local references with source-location-derived, stable Step IDs. */
 @Component
@@ -43,30 +46,50 @@ public class StableStepIdNormalizer {
             }
         }
         if (!issues.isEmpty()) throw invalid(rawModelResponse, issues);
+        DebugTrace trace = DebugTraceContext.current();
+        if (trace != null) {
+            trace.stage(7, "STABLE_ID_NORMALIZE");
+            stableIdByLocalId.forEach((localId, stableId) -> trace.line("STABLE_ID_MAP " + localId + " -> " + stableId));
+        }
 
         List<LogicalStep> normalized = new ArrayList<>();
         for (LogicalStep step : draft.steps()) {
             List<SemanticBranch> branches = new ArrayList<>();
             for (SemanticBranch branch : step.branches() == null ? List.<SemanticBranch>of() : step.branches()) {
-                if (branch == null || branch.target() == null || !"step".equals(branch.target().type())) {
+                if (branch == null || branch.target() == null) {
+                    branches.add(branch);
+                    continue;
+                }
+                if ("unresolved".equals(branch.target().type())) {
+                    List<String> candidates = branch.target().candidateStepIds() == null ? List.of() : branch.target().candidateStepIds().stream()
+                            .map(candidate -> stableIdByLocalId.getOrDefault(candidate, candidate)).toList();
+                    branches.add(new SemanticBranch(branch.condition(), branch.transitionAction(),
+                            new BranchTarget("unresolved", null, null, candidates), branch.evidence(), branch.confidence(), branch.issues()));
+                    continue;
+                }
+                if (!"step".equals(branch.target().type())) {
                     branches.add(branch);
                     continue;
                 }
                 String targetStableId = stableIdByLocalId.get(branch.target().stepId());
                 if (targetStableId == null) {
-                    issues.add("Step " + step.aiLocalId() + " 引用了不存在的 aiLocalId：" + branch.target().stepId() + "。");
-                    branches.add(branch);
+                    if (trace != null) trace.line("TARGET_UNRESOLVED source=" + step.aiLocalId() + " target.aiLocalId=" + branch.target().stepId());
+                    branches.add(new SemanticBranch(branch.condition(), branch.transitionAction(),
+                            new BranchTarget("unresolved", null, null, List.of()), branch.evidence(), branch.confidence(), branch.issues()));
                     continue;
                 }
+                if (trace != null) trace.line("TARGET_REWRITE source=" + step.aiLocalId() + " target.aiLocalId=" + branch.target().stepId() + " -> target.stableId=" + targetStableId);
                 branches.add(new SemanticBranch(branch.condition(), branch.transitionAction(),
-                        new BranchTarget("step", targetStableId, null), branch.evidence(), branch.confidence(), branch.issues()));
+                        new BranchTarget("step", targetStableId, null, List.of()), branch.evidence(), branch.confidence(), branch.issues()));
             }
             String stableId = stableIdByLocalId.get(step.aiLocalId());
             normalized.add(new LogicalStep(stableId, null, step.sourceStepLabel(), step.subject(), step.action(),
                     step.decision(), List.copyOf(branches), step.context(), step.confidence(), step.issues()));
         }
         if (!issues.isEmpty()) throw invalid(rawModelResponse, issues);
-        return new FaultSemanticDraft(draft.documentSummary(), List.copyOf(normalized), draft.issues());
+        FaultSemanticDraft result = new FaultSemanticDraft(draft.documentSummary(), List.copyOf(normalized), draft.issues());
+        if (trace != null) trace.json("Semantic Draft After Stable-ID Normalize", result, new ObjectMapper());
+        return result;
     }
 
     private String stableId(LogicalStep step, List<String> issues) {

@@ -53,7 +53,7 @@ public class DocumentParserService {
                     tableIndex++;
                 }
             }
-            return new ParsedDocumentResponse(UUID.randomUUID().toString(), fileName, tableIndex, List.copyOf(blocks));
+            return new ParsedDocumentResponse(UUID.randomUUID().toString(), fileName, content.length, tableIndex, List.copyOf(blocks));
         } catch (IOException | RuntimeException exception) {
             throw new DocumentParseException("无法解析该 Word 文件，请确认文件未损坏且为有效的 .docx 格式。", exception);
         }

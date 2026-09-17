@@ -5,6 +5,7 @@ import com.faultai.service.DocumentParseException;
 import com.faultai.service.ai.AiNotConfiguredException;
 import com.faultai.service.ai.AiServiceException;
 import com.faultai.service.ai.InvalidSemanticDraftException;
+import com.faultai.service.canonical.CanonicalBuildException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -41,6 +42,12 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
     public Map<String, Object> invalidSemanticDraft(InvalidSemanticDraftException exception) {
         return Map.of("message", exception.getMessage(), "issues", exception.getIssues(), "rawModelResponse", exception.getRawModelResponse());
+    }
+
+    @ExceptionHandler(CanonicalBuildException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public Map<String, Object> invalidCanonicalFlow(CanonicalBuildException exception) {
+        return Map.of("message", exception.getMessage(), "issues", exception.getIssues());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

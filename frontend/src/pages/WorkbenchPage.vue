@@ -4,6 +4,7 @@ import EmptyPanel from '../components/EmptyPanel.vue'
 import ParsedDocumentContent from '../components/ParsedDocumentContent.vue'
 import SemanticDraftView from '../components/SemanticDraftView.vue'
 import SemanticGraph from '../components/SemanticGraph.vue'
+import CanonicalFlowView from '../components/CanonicalFlowView.vue'
 import { parseWord } from '../api/documents'
 import { recognizeSemantic } from '../api/ai'
 import type { Evidence, ParsedDocument, RecognitionResponse } from '../types/fault'
@@ -67,12 +68,16 @@ async function startRecognition() {
     return
   }
   recognizing.value = true
-  feedback.value = ''
+  feedback.value = 'AI 语义识别中…'
   try {
     recognition.value = await recognizeSemantic(parsedDocument.value)
     highlightedCellIds.value = []
     activeTab.value = 'semantic'
-    feedback.value = `AI 识别完成：${recognition.value.inputModeNote}`
+    feedback.value = recognition.value.canonicalStatus === 'READY'
+      ? 'AI 语义识别及 Canonical Fault Flow 生成完成。'
+      : recognition.value.canonicalStatus === 'REVIEW_REQUIRED'
+        ? 'AI 语义识别完成，Canonical Fault Flow 已生成，但存在需要人工复核的内容。'
+        : `AI 语义识别完成，Semantic 校验通过；Canonical Fault Flow 生成失败：${recognition.value.canonicalIssues.join('；')}`
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'AI 识别失败，请稍后重试。'
   } finally {
@@ -109,11 +114,11 @@ const tabs: Array<{ id: Tab; label: string }> = [
   <main class="workbench">
     <header class="hero">
       <div>
-        <p class="eyebrow">TECHNICAL DEMO · BATCH 2.1</p>
+        <p class="eyebrow">TECHNICAL DEMO · BATCH 3</p>
         <h1>Fault AI 技术验证</h1>
         <p class="subtitle">面向随机 Word 故障表格的 AI 语义理解验证工作台</p>
       </div>
-      <span class="stage">语义拓扑修正</span>
+      <span class="stage">Canonical 中间模型</span>
     </header>
 
     <section class="toolbar" aria-label="文件操作">
@@ -132,6 +137,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
     </section>
 
     <p v-if="feedback" class="notice success" role="status">{{ feedback }}</p>
+    <p v-if="recognition?.requestId" class="debug-meta">Request ID: {{ recognition.requestId }}<template v-if="recognition.debugLogFileName"> · Debug Log: {{ recognition.debugLogFileName }}</template></p>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
     <section class="main-grid">
@@ -155,9 +161,15 @@ const tabs: Array<{ id: Tab; label: string }> = [
       <div v-if="activeTab === 'semantic' && recognition" class="semantic-tab-panel" role="tabpanel">
         <SemanticDraftView :draft="recognition.draft" :raw-model-response="recognition.rawModelResponse" :semantic-topology-fingerprint="recognition.semanticTopologyFingerprint" @highlight="highlightEvidence" />
       </div>
+      <div v-else-if="activeTab === 'flow' && recognition?.canonicalFlow" class="semantic-tab-panel" role="tabpanel">
+        <CanonicalFlowView :flow="recognition.canonicalFlow" @highlight="highlightEvidence" />
+      </div>
+      <div v-else-if="activeTab === 'flow' && recognition?.canonicalStatus === 'FAILED'" class="tab-panel" role="tabpanel">
+        <span class="empty-mark" aria-hidden="true">!</span><p>Canonical Fault Flow 生成失败：{{ recognition.canonicalIssues.join('；') }}</p>
+      </div>
       <div v-else class="tab-panel" role="tabpanel">
         <span class="empty-mark" aria-hidden="true">◇</span>
-        <p>{{ tabs.find((tab) => tab.id === activeTab)?.label }}将在后续 Batch 填充。</p>
+        <p>{{ activeTab === 'flow' ? '请先上传 Word 并开始识别。' : `${tabs.find((tab) => tab.id === activeTab)?.label }将在后续 Batch 填充。` }}</p>
       </div>
     </section>
   </main>
