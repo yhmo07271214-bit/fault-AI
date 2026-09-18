@@ -7,9 +7,9 @@ import TechnicalDetailsPanel from '../components/workbench/TechnicalDetailsPanel
 import FinalFaultXmlDrawer from '../components/workbench/FinalFaultXmlDrawer.vue'
 import StandardFaultGraphView from '../components/StandardFaultGraphView.vue'
 import { parseWord } from '../api/documents'
-import { recognizeSemantic } from '../api/ai'
+import { recognizeImage, recognizeSemantic } from '../api/ai'
 import { compileFaultXml } from '../api/faultXml'
-import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionFrontendTiming, RecognitionResponse } from '../types/fault'
+import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionFrontendTiming, RecognitionResponse, VisionRecognitionResponse, VisionSourceRegion } from '../types/fault'
 import type { FaultGraphSelection } from '../components/workbench/faultSelection'
 
 type SourceMode = 'word' | 'image'
@@ -19,9 +19,11 @@ const input = ref<HTMLInputElement>()
 const sourceMode = ref<SourceMode>('word')
 const selectedFile = ref<File | null>(null)
 const parsedDocument = ref<ParsedDocument | null>(null)
+const imageUrl = ref<string | null>(null)
 const uploading = ref(false)
 const recognizing = ref(false)
 const recognition = ref<RecognitionResponse | null>(null)
+const visionRecognition = ref<VisionRecognitionResponse | null>(null)
 const selectedGraphItem = ref<FaultGraphSelection | null>(null)
 const technicalDetailsExpanded = ref(false)
 const xmlGenerationStatus = ref<FaultXmlGenerationStatus>('NOT_GENERATED')
@@ -30,6 +32,7 @@ const xmlDrawerOpen = ref(false)
 const xmlGenerating = ref(false)
 const frontendTiming = ref<RecognitionFrontendTiming | null>(null)
 const highlightedCellIds = ref<string[]>([])
+const highlightedRegionIds = ref<string[]>([])
 const feedback = ref('')
 const error = ref('')
 const elapsedSeconds = ref(0)
@@ -44,14 +47,15 @@ const recognitionState = computed<RecognitionState>(() => {
   if (error.value) return 'FAILED'
   if (uploading.value) return 'PARSING'
   if (recognizing.value) return 'RECOGNIZING'
-  if (recognition.value) return 'COMPLETED'
-  if (parsedDocument.value) return 'READY_TO_RECOGNIZE'
+  if (recognition.value || visionRecognition.value) return 'COMPLETED'
+  if (parsedDocument.value || (sourceMode.value === 'image' && selectedFile.value)) return 'READY_TO_RECOGNIZE'
   return 'IDLE'
 })
 const statusMessage = computed(() => {
   if (error.value) return error.value
-  if (recognizing.value) return 'AI 语义识别中…'
+  if (recognizing.value) return sourceMode.value === 'image' ? 'AI 正在理解流程图…' : 'AI 语义识别中…'
   if (uploading.value) return '正在解析原始资料…'
+  if (visionRecognition.value) return `图片语义识别完成（${visionRecognition.value.visionSemantic.status}）。${frontendTiming.value?.userPerceivedTotalMs ? ` 总耗时 ${(frontendTiming.value.userPerceivedTotalMs / 1000).toFixed(1)}s` : ''}`
   if (recognition.value) return recognition.value.faultIsolationDraftStatus === 'REVIEW_REQUIRED'
     ? `识别完成，存在需要人工复核的内容。${frontendTiming.value?.userPerceivedTotalMs ? ` 总耗时 ${(frontendTiming.value.userPerceivedTotalMs / 1000).toFixed(1)}s` : ''}`
     : recognition.value.faultIsolationDraftStatus === 'FAILED'
@@ -62,20 +66,25 @@ const statusMessage = computed(() => {
 
 function chooseFile() { input.value?.click() }
 function stopTimer() { if (recognitionTimer) clearInterval(recognitionTimer); recognitionTimer = undefined }
-function selectSourceMode(mode: SourceMode) { if (mode === 'word') sourceMode.value = mode }
+const highlightedRegions = computed<VisionSourceRegion[]>(() => (visionRecognition.value?.visionSemantic.sourceRegions ?? []).filter((item) => highlightedRegionIds.value.includes(item.id)))
+const focusRegion = computed(() => highlightedRegions.value[0] ?? null)
+function selectSourceMode(mode: SourceMode) { if (sourceMode.value !== mode) clearWorkspace(); sourceMode.value = mode }
 
 async function onFileChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
-  error.value = ''; feedback.value = ''; parsedDocument.value = null; recognition.value = null
+  error.value = ''; feedback.value = ''; parsedDocument.value = null; recognition.value = null; visionRecognition.value = null
+  highlightedRegionIds.value = []; if (imageUrl.value) URL.revokeObjectURL(imageUrl.value); imageUrl.value = null
   selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
-  if (!file.name.toLowerCase().endsWith('.docx')) {
-    selectedFile.value = null; error.value = '当前仅支持 .docx 格式的 Word 文件。'; return
-  }
+  const imageExtensions = /\.(png|jpe?g|webp)$/i
+  if (sourceMode.value === 'word' && !file.name.toLowerCase().endsWith('.docx')) { selectedFile.value = null; error.value = '当前 Word 入口仅支持 .docx 格式。'; return }
+  if (sourceMode.value === 'image' && (!imageExtensions.test(file.name) || file.size > 10 * 1024 * 1024)) { selectedFile.value = null; error.value = '流程图图片仅支持 PNG、JPG、JPEG、WEBP，且单文件不超过 10MB。'; return }
   selectedFile.value = file; uploading.value = true
   try {
-    parsedDocument.value = await parseWord(file)
-    feedback.value = parsedDocument.value.tableCount > 0 ? '资料解析完成，已保留 Word 原始段落与表格结构。' : '资料解析完成，当前 Word 未识别到表格。'
+    if (sourceMode.value === 'word') {
+      parsedDocument.value = await parseWord(file)
+      feedback.value = parsedDocument.value.tableCount > 0 ? '资料解析完成，已保留 Word 原始段落与表格结构。' : '资料解析完成，当前 Word 未识别到表格。'
+    } else { imageUrl.value = URL.createObjectURL(file); feedback.value = '图片已就绪，可开始 AI 流程语义识别。' }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '上传失败，请稍后重试。'
   } finally { uploading.value = false }
@@ -83,29 +92,32 @@ async function onFileChange(event: Event) {
 
 async function startRecognition() {
   error.value = ''
-  if (!parsedDocument.value) { error.value = '请先上传 Word / 表格资料。'; return }
-  recognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
-  recognizing.value = true; feedback.value = 'AI 语义识别中…'; elapsedSeconds.value = 0
+  if (sourceMode.value === 'word' && !parsedDocument.value) { error.value = '请先上传 Word / 表格资料。'; return }
+  if (sourceMode.value === 'image' && !selectedFile.value) { error.value = '请先上传流程图图片。'; return }
+  recognition.value = null; visionRecognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []; highlightedRegionIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
+  recognizing.value = true; feedback.value = sourceMode.value === 'image' ? 'AI 正在理解流程图…' : 'AI 语义识别中…'; elapsedSeconds.value = 0
   const startedAt = Date.now(); const frontendStartedAt = performance.now(); frontendRecognitionStartedAt = frontendStartedAt
   stopTimer(); recognitionTimer = setInterval(() => { elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000) }, 1000)
   try {
-    const result = await recognizeSemantic(parsedDocument.value)
+    const result = sourceMode.value === 'image' ? await recognizeImage(selectedFile.value!) : await recognizeSemantic(parsedDocument.value!)
     const apiResponseReceivedAt = performance.now()
     frontendTiming.value = { frontendApiWaitMs: apiResponseReceivedAt - frontendStartedAt, graphMappingMs: 0, graphLayoutMs: 0, frontendPostResponseMs: 0, userPerceivedTotalMs: 0 }
-    recognition.value = result
+    if (sourceMode.value === 'image') visionRecognition.value = result as VisionRecognitionResponse
+    else recognition.value = result as RecognitionResponse
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'AI 识别失败，请稍后重试。'
   } finally { recognizing.value = false; stopTimer() }
 }
 
 function highlightEvidence(evidence: Evidence[]) { highlightedCellIds.value = [...new Set(evidence.map((item) => item.cellId))] }
+function highlightRegions(regionIds: string[]) { highlightedRegionIds.value = [...new Set(regionIds)] }
 function recordCanvasRendered(metrics: { graphMappingMs: number; graphLayoutMs: number }) {
   if (!frontendTiming.value) return
   const renderedAt = performance.now()
   const startedAt = frontendRecognitionStartedAt ?? (renderedAt - frontendTiming.value.frontendApiWaitMs)
   frontendTiming.value = { ...frontendTiming.value, ...metrics, frontendPostResponseMs: renderedAt - startedAt - frontendTiming.value.frontendApiWaitMs, userPerceivedTotalMs: renderedAt - startedAt }
 }
-function clearHighlights() { highlightedCellIds.value = [] }
+function clearHighlights() { highlightedCellIds.value = []; highlightedRegionIds.value = [] }
 async function generateFinalXml() {
   const draft = recognition.value?.faultIsolationDraft
   if (!draft || xmlGenerating.value) return
@@ -119,11 +131,11 @@ async function generateFinalXml() {
   finally { xmlGenerating.value = false }
 }
 function clearWorkspace() {
-  stopTimer(); selectedFile.value = null; parsedDocument.value = null; recognition.value = null; selectedGraphItem.value = null
-  highlightedCellIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
+  stopTimer(); selectedFile.value = null; parsedDocument.value = null; recognition.value = null; visionRecognition.value = null; selectedGraphItem.value = null
+  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value); imageUrl.value = null; highlightedCellIds.value = []; highlightedRegionIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   if (input.value) input.value.value = ''
 }
-onUnmounted(stopTimer)
+onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUrl.value) })
 </script>
 
 <template>
@@ -134,26 +146,27 @@ onUnmounted(stopTimer)
     </header>
 
     <section class="toolbar" aria-label="文件操作">
-      <input ref="input" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @change="onFileChange" />
-      <div class="source-mode" aria-label="输入类型"><span>输入类型</span><button class="source-mode-button" :class="{ active: sourceMode === 'word' }" type="button" @click="selectSourceMode('word')">Word / 表格</button><button class="source-mode-button disabled" type="button" title="将在后续 Vision Demo 接入" aria-disabled="true">流程图图片 · 后续</button></div>
-      <div class="file-status" aria-live="polite"><span v-if="selectedFile" class="file-name">{{ parsedDocument?.fileName ?? selectedFile.name }}</span><span v-else>尚未选择资料</span><span v-if="fileSize" class="file-size">{{ fileSize }}</span><span v-if="parsedDocument" class="success-badge">已解析</span></div>
-      <div class="toolbar-actions"><button class="button secondary" type="button" :disabled="uploading" @click="chooseFile">{{ uploading ? '上传中…' : '上传资料' }}</button><button class="button primary" type="button" :disabled="recognizing || !parsedDocument" @click="startRecognition">{{ recognizing ? '识别中…' : '开始识别' }}</button><button class="button ghost" type="button" @click="clearWorkspace">清空</button></div>
+      <input ref="input" class="visually-hidden" type="file" :accept="sourceMode === 'word' ? '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' : '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp'" @change="onFileChange" />
+      <div class="source-mode" aria-label="输入类型"><span>输入类型</span><button class="source-mode-button" :class="{ active: sourceMode === 'word' }" type="button" @click="selectSourceMode('word')">Word / 表格</button><button class="source-mode-button" :class="{ active: sourceMode === 'image' }" type="button" @click="selectSourceMode('image')">流程图图片</button></div>
+      <div class="file-status" aria-live="polite"><span v-if="selectedFile" class="file-name">{{ parsedDocument?.fileName ?? selectedFile.name }}</span><span v-else>尚未选择资料</span><span v-if="fileSize" class="file-size">{{ fileSize }}</span><span v-if="parsedDocument || imageUrl" class="success-badge">已就绪</span></div>
+      <div class="toolbar-actions"><button class="button secondary" type="button" :disabled="uploading" @click="chooseFile">{{ uploading ? '上传中…' : sourceMode === 'image' ? '上传图片' : '上传资料' }}</button><button class="button primary" type="button" :disabled="recognizing || (sourceMode === 'word' ? !parsedDocument : !selectedFile)" @click="startRecognition">{{ recognizing ? '识别中…' : '开始识别' }}</button><button class="button ghost" type="button" @click="clearWorkspace">清空</button></div>
     </section>
 
     <RecognitionStatusBar class="status-bar" :state="recognitionState" :message="statusMessage" :elapsed-seconds="elapsedSeconds" />
 
     <section class="workspace-grid" aria-label="Fault 识别与编辑工作台">
-      <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" @clear-highlights="clearHighlights" />
+      <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" :image-url="imageUrl" :highlighted-regions="highlightedRegions" :focus-region="focusRegion" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
-        <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="recognition?.faultIsolationDraft" class="flow-status" :class="recognition.faultIsolationDraft.status.toLowerCase()">{{ recognition.faultIsolationDraft.status }}</span></header>
+        <header class="panel-heading"><div><h2>{{ sourceMode === 'image' ? '标准 Fault 流程图（下一批）' : '标准 Fault 流程图' }}</h2></div><span v-if="recognition?.faultIsolationDraft" class="flow-status" :class="recognition.faultIsolationDraft.status.toLowerCase()">{{ recognition.faultIsolationDraft.status }}</span></header>
         <StandardFaultGraphView v-if="recognition?.faultIsolationDraft" :draft="recognition.faultIsolationDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
-        <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>正在识别并构建故障关系</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
+        <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图语义' : '正在识别并构建故障关系' }}</strong><p>{{ sourceMode === 'image' ? '本批只生成 Vision Semantic，不生成标准 Fault 流程图。' : '当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。' }}</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
+        <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>图片语义识别完成后，下一批将生成标准 Fault 流程图。</p></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
         <div v-else class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，标准 Fault 流程将在此生成。</p></div>
       </section>
       <FaultInspectorPanel :draft="recognition?.faultIsolationDraft ?? null" :selection="selectedGraphItem" @highlight="highlightEvidence" />
     </section>
-    <TechnicalDetailsPanel :recognition="recognition" :frontend-timing="frontendTiming" @highlight="highlightEvidence" @expanded-change="technicalDetailsExpanded = $event" />
+    <TechnicalDetailsPanel :recognition="recognition" :vision-recognition="visionRecognition" :frontend-timing="frontendTiming" @highlight="highlightEvidence" @highlight-regions="highlightRegions" @expanded-change="technicalDetailsExpanded = $event" />
     <FinalFaultXmlDrawer :open="xmlDrawerOpen" :result="xmlResult" :source-file-name="parsedDocument?.fileName ?? selectedFile?.name ?? null" @close="xmlDrawerOpen = false" />
   </main>
 </template>

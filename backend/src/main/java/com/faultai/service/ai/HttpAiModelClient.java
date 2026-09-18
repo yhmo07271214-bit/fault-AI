@@ -15,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -128,6 +129,72 @@ public class HttpAiModelClient implements AiModelClient {
         }
     }
 
+    /** Sends the original image as multimodal content and keeps structured output enabled. */
+    public String recognizeImage(String systemPrompt, byte[] imageBytes, String mediaType, String fileName) {
+        if (!configuredModelSupportsImage()) throw new ImageInputNotSupportedException();
+        if (!StringUtils.hasText(properties.getApiKey()) || !StringUtils.hasText(properties.getBaseUrl()) || !StringUtils.hasText(properties.getModel())) {
+            throw new AiNotConfiguredException();
+        }
+        try {
+            long promptBuildStartedAt = System.nanoTime();
+            RecognitionTimingCollector timing = DebugTraceContext.timing();
+            DebugTrace trace = DebugTraceContext.current();
+            ObjectNode requestBody = objectMapper.createObjectNode();
+            requestBody.put("model", properties.getModel());
+            if (!usesAlibabaResponsesApi()) requestBody.put("store", false);
+            if (usesAlibabaResponsesApi()) requestBody.put("reasoning_effort", validatedReasoningEffort());
+            else if (sendsReasoningEffort()) requestBody.putObject("reasoning").put("effort", validatedReasoningEffort());
+            if (properties.getTemperature() != null) requestBody.put("temperature", properties.getTemperature());
+            String prompt = "请理解随附的故障流程图图片并仅输出 VisionFaultSemanticDraft。图片文件名：" + fileName;
+            String imageDataUrl = "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(imageBytes);
+            if (usesAlibabaResponsesApi()) {
+                ArrayNode messages = requestBody.putArray("messages");
+                addChatMessage(messages, "system", systemPrompt);
+                ObjectNode user = messages.addObject().put("role", "user");
+                ArrayNode content = user.putArray("content");
+                content.addObject().put("type", "text").put("text", prompt);
+                content.addObject().put("type", "image_url").putObject("image_url").put("url", imageDataUrl);
+                ObjectNode format = requestBody.putObject("response_format");
+                format.put("type", "json_schema");
+                ObjectNode schema = format.putObject("json_schema");
+                schema.put("name", "vision_fault_semantic_draft"); schema.put("strict", true);
+                schema.set("schema", VisionFaultSemanticDraftSchema.json(objectMapper));
+            } else {
+                ArrayNode input = requestBody.putArray("input");
+                addMessage(input, "system", systemPrompt);
+                ObjectNode user = input.addObject().put("role", "user");
+                ArrayNode content = user.putArray("content");
+                content.addObject().put("type", "input_text").put("text", prompt);
+                content.addObject().put("type", "input_image").put("image_url", imageDataUrl);
+                ObjectNode format = requestBody.putObject("text").putObject("format");
+                format.put("type", "json_schema"); format.put("name", "vision_fault_semantic_draft");
+                if (!usesDeepSeekResponsesApi()) format.put("strict", true);
+                format.set("schema", VisionFaultSemanticDraftSchema.json(objectMapper));
+            }
+            if (trace != null) {
+                trace.stage(3, "VISION_AI_PROMPT_REQUEST_PAYLOAD");
+                trace.line("System Prompt:\n" + systemPrompt + "\nimageFile=" + fileName + " mediaType=" + mediaType + " bytes=" + imageBytes.length + "\nimagePayload=<not logged>");
+            }
+            String endpoint = usesAlibabaResponsesApi() ? "/chat/completions" : "/responses";
+            HttpRequest request = HttpRequest.newBuilder(URI.create(normalizeBaseUrl(properties.getBaseUrl()) + endpoint))
+                    .timeout(properties.getTimeout()).header("Authorization", "Bearer " + properties.getApiKey())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody))).build();
+            if (timing != null) timing.promptBuild(Duration.ofNanos(System.nanoTime() - promptBuildStartedAt).toMillis());
+            if (timing != null) timing.aiCallStart();
+            HttpResponse<String> response = HttpClient.newBuilder().connectTimeout(properties.getTimeout()).build().send(request, HttpResponse.BodyHandlers.ofString());
+            if (timing != null) timing.aiCallEnd();
+            if (trace != null) { trace.stage(4, "RAW_VISION_PROVIDER_RESPONSE"); trace.line(response.body()); }
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                String detail = upstreamErrorMessage(response.body());
+                if (detail.toLowerCase(Locale.ROOT).matches(".*(image|vision|multimodal).*(support|allow|capab).*")) throw new ImageInputNotSupportedException();
+                throw new AiServiceException("AI 服务调用失败（HTTP " + response.statusCode() + "）：" + detail);
+            }
+            return extractOutputText(objectMapper.readTree(response.body()));
+        } catch (AiServiceException exception) { throw exception; }
+        catch (Exception exception) { throw new AiServiceException("AI 图片识别服务调用失败，请检查后端 AI 配置和网络连接。", exception); }
+    }
+
     private void addMessage(ArrayNode input, String role, String text) {
         ObjectNode message = input.addObject();
         message.put("role", role);
@@ -161,6 +228,13 @@ public class HttpAiModelClient implements AiModelClient {
 
     private boolean usesDeepSeekResponsesApi() {
         return properties.getBaseUrl().toLowerCase(Locale.ROOT).contains("deepseek.com");
+    }
+
+    /** Known provider capability guard. Do not silently route a text-only configured model elsewhere. */
+    private boolean configuredModelSupportsImage() {
+        if (!properties.isImageInputSupported()) return false;
+        // DeepSeek's Responses API documents image input for deepseek-flash, not deepseek-v4-pro.
+        return !usesDeepSeekResponsesApi() || "deepseek-flash".equalsIgnoreCase(properties.getModel() == null ? "" : properties.getModel().trim());
     }
 
     private boolean usesAlibabaResponsesApi() {

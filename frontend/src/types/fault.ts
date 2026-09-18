@@ -181,6 +181,17 @@ export interface RecognitionResponse {
   timing: RecognitionTiming | null
 }
 
+export interface VisionSourceRegion { id: string; x: number; y: number; width: number; height: number; regionType: 'node' | 'edgeLabel' | 'edge' | 'other'; sourceText: string | null; shapeType: string | null }
+export interface VisionSemanticAction { text: string; sourceRegions: string[] }
+export interface VisionSemanticDecision { type: 'yesNo' | 'choice' | 'none'; question: string | null; criterion: string | null; sourceRegions: string[] }
+export interface VisionBranchTarget { type: 'step' | 'end' | 'unresolved'; refId: string | null }
+export interface VisionSemanticBranch { condition: string | null; answerRole: 'yes' | 'no' | null; transitionAction: VisionSemanticAction | null; target: VisionBranchTarget; sourceRegions: string[] }
+export interface VisionSemanticStep { id: string; subject: string | null; actions: VisionSemanticAction[]; decision: VisionSemanticDecision; branches: VisionSemanticBranch[]; sourceRegions: string[] }
+export interface VisionProcedureEnd { id: string; text: string | null; actions: VisionSemanticAction[]; sourceRegions: string[] }
+export interface VisionReviewIssue { code: string; severity: 'info' | 'warning' | 'blocking'; message: string; sourceRegions: string[] }
+export interface VisionFaultSemanticDraft { documentSummary: string | null; entryStepId: string | null; steps: VisionSemanticStep[]; procedureEnds: VisionProcedureEnd[]; sourceRegions: VisionSourceRegion[]; reviewIssues: VisionReviewIssue[]; status: 'READY' | 'REVIEW_REQUIRED' | 'FAILED' }
+export interface VisionRecognitionResponse { requestId: string; sourceType: 'IMAGE'; visionSemantic: VisionFaultSemanticDraft; outputMode: string; rawModelResponse: string; debugLogFileName: string | null; timing: RecognitionTiming | null }
+
 export interface RecognitionTiming {
   totalBackendMs: number
   inputPreparationMs: number

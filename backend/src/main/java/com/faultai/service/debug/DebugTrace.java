@@ -25,9 +25,13 @@ public final class DebugTrace implements AutoCloseable {
     }
 
     public static DebugTrace start(ParsedDocumentResponse document) {
+        return start(document.fileName());
+    }
+
+    public static DebugTrace start(String originalFileName) {
         try {
             String requestId = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-            String baseName = document.fileName() == null ? "word" : document.fileName().replaceAll("[^A-Za-z0-9._-]+", "_");
+            String baseName = originalFileName == null ? "source" : originalFileName.replaceAll("[^A-Za-z0-9._-]+", "_");
             String fileName = STAMP.format(LocalDateTime.now()) + "_" + baseName + "_" + requestId + ".log";
             Path directory = Path.of("logs", "fault-ai-debug");
             Files.createDirectories(directory);

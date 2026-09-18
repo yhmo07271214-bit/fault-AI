@@ -1,0 +1,18 @@
+package com.faultai.service.ai;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/** Strict structured-output contract for the image-only semantic layer. */
+public final class VisionFaultSemanticDraftSchema {
+    private VisionFaultSemanticDraftSchema() {}
+    public static JsonNode json(ObjectMapper mapper) {
+        try { return mapper.readTree("""
+        {"type":"object","additionalProperties":false,"required":["documentSummary","entryStepId","steps","procedureEnds","sourceRegions","reviewIssues","status"],"properties":{
+        "documentSummary":{"type":["string","null"]},"entryStepId":{"type":["string","null"]},"status":{"type":"string","enum":["READY","REVIEW_REQUIRED","FAILED"]},
+        "sourceRegions":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","x","y","width","height","regionType","sourceText","shapeType"],"properties":{"id":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"},"width":{"type":"number"},"height":{"type":"number"},"regionType":{"type":"string","enum":["node","edgeLabel","edge","other"]},"sourceText":{"type":["string","null"]},"shapeType":{"type":["string","null"]}}}},
+        "steps":{"type":"array","items":{"$ref":"#/$defs/step"}},"procedureEnds":{"type":"array","items":{"$ref":"#/$defs/end"}},"reviewIssues":{"type":"array","items":{"$ref":"#/$defs/issue"}}},
+        "$defs":{"regions":{"type":"array","items":{"type":"string"}},"action":{"type":"object","additionalProperties":false,"required":["text","sourceRegions"],"properties":{"text":{"type":"string"},"sourceRegions":{"$ref":"#/$defs/regions"}}},"target":{"type":"object","additionalProperties":false,"required":["type","refId"],"properties":{"type":{"type":"string","enum":["step","end","unresolved"]},"refId":{"type":["string","null"]}}},"decision":{"type":"object","additionalProperties":false,"required":["type","question","criterion","sourceRegions"],"properties":{"type":{"type":"string","enum":["yesNo","choice","none"]},"question":{"type":["string","null"]},"criterion":{"type":["string","null"]},"sourceRegions":{"$ref":"#/$defs/regions"}}},"branch":{"type":"object","additionalProperties":false,"required":["condition","answerRole","transitionAction","target","sourceRegions"],"properties":{"condition":{"type":["string","null"]},"answerRole":{"type":["string","null"],"enum":["yes","no",null]},"transitionAction":{"anyOf":[{"$ref":"#/$defs/action"},{"type":"null"}]},"target":{"$ref":"#/$defs/target"},"sourceRegions":{"$ref":"#/$defs/regions"}}},"step":{"type":"object","additionalProperties":false,"required":["id","subject","actions","decision","branches","sourceRegions"],"properties":{"id":{"type":"string"},"subject":{"type":["string","null"]},"actions":{"type":"array","items":{"$ref":"#/$defs/action"}},"decision":{"$ref":"#/$defs/decision"},"branches":{"type":"array","items":{"$ref":"#/$defs/branch"}},"sourceRegions":{"$ref":"#/$defs/regions"}}},"end":{"type":"object","additionalProperties":false,"required":["id","text","actions","sourceRegions"],"properties":{"id":{"type":"string"},"text":{"type":["string","null"]},"actions":{"type":"array","items":{"$ref":"#/$defs/action"}},"sourceRegions":{"$ref":"#/$defs/regions"}}},"issue":{"type":"object","additionalProperties":false,"required":["code","severity","message","sourceRegions"],"properties":{"code":{"type":"string"},"severity":{"type":"string","enum":["info","warning","blocking"]},"message":{"type":"string"},"sourceRegions":{"$ref":"#/$defs/regions"}}}}}
+        """); } catch (Exception e) { throw new IllegalStateException("Vision semantic schema is invalid.", e); }
+    }
+}

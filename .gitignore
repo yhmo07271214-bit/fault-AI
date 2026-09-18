@@ -7,6 +7,9 @@ frontend/.tsbuildinfo.*
 backend/target/
 backend/logs/
 
+#test-samples-351/
+#test-samples-vision/
+
 # IDE and OS files
 .env.local
 .idea/

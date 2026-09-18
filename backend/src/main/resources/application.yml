@@ -18,3 +18,4 @@ ai:
   input-mode: ${AI_INPUT_MODE:structured}
   reasoning-effort: ${AI_REASONING_EFFORT:low}
   temperature: ${AI_TEMPERATURE:}
+  image-input-supported: ${AI_IMAGE_INPUT_SUPPORTED:true}

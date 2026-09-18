@@ -12,6 +12,8 @@ public class AiProperties {
     private String inputMode = "structured";
     private String reasoningEffort = "low";
     private Double temperature;
+    /** Set false when the configured provider/model is known not to accept image content. */
+    private boolean imageInputSupported = true;
 
     public String getBaseUrl() { return baseUrl; }
     public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
@@ -27,4 +29,6 @@ public class AiProperties {
     public void setReasoningEffort(String reasoningEffort) { this.reasoningEffort = reasoningEffort; }
     public Double getTemperature() { return temperature; }
     public void setTemperature(Double temperature) { this.temperature = temperature; }
+    public boolean isImageInputSupported() { return imageInputSupported; }
+    public void setImageInputSupported(boolean imageInputSupported) { this.imageInputSupported = imageInputSupported; }
 }

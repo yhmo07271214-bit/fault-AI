@@ -5,6 +5,7 @@ import com.faultai.config.AiProperties;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HttpAiModelClientTests {
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -55,5 +56,17 @@ class HttpAiModelClientTests {
                 """);
 
         assertThat(alibabaClient.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
+    }
+
+    @Test
+    void rejectsKnownTextOnlyDeepSeekModelBeforeSendingImage() {
+        AiProperties properties = new AiProperties();
+        properties.setBaseUrl("https://api.deepseek.com");
+        properties.setModel("deepseek-v4-pro");
+        HttpAiModelClient deepSeekClient = new HttpAiModelClient(properties, objectMapper);
+
+        assertThatThrownBy(() -> deepSeekClient.recognizeImage("prompt", new byte[] {1}, "image/png", "sample.png"))
+                .isInstanceOf(ImageInputNotSupportedException.class)
+                .hasMessage("CURRENT_MODEL_DOES_NOT_SUPPORT_IMAGE_INPUT");
     }
 }
