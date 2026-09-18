@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { mapFaultDraftToGraph, type FaultDraftGraphEdge, type FaultDraftGraphNode } from '../graph/faultDraftGraphMapper'
 import { aggregateReviewTasks, type ReviewTask } from '../review/reviewTaskAggregator'
-import type { Evidence, FaultIsolationDraft } from '../types/fault'
+import type { Evidence, FaultIsolationDraft, FaultXmlGenerationStatus } from '../types/fault'
 import type { FaultGraphSelection } from './workbench/faultSelection'
 
 type Viewport = { x: number; y: number; zoom: number }
@@ -11,8 +11,8 @@ type DragState = { pointerId: number; startX: number; startY: number; originX: n
 const MIN_ZOOM = .35
 const MAX_ZOOM = 1.8
 const FIT_PADDING = 48
-const props = defineProps<{ draft: FaultIsolationDraft }>()
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null] }>()
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean }>(), { xmlStatus: 'NOT_GENERATED', xmlGenerating: false })
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; generateXml: []; viewXml: [] }>()
 const graph = computed(() => mapFaultDraftToGraph(props.draft))
 const reviewTasks = computed(() => aggregateReviewTasks(props.draft))
 const selected = ref<FaultGraphSelection | null>(null)
@@ -26,6 +26,8 @@ const displayNodes = computed(() => graph.value.nodes.map((node) => ({ ...node, 
 const displayNodesById = computed(() => new Map(displayNodes.value.map((node) => [node.id, node])))
 const zoomPercent = computed(() => `${Math.round(viewport.value.zoom * 100)}%`)
 const activeReviewLabel = computed(() => activeReviewIndex.value >= 0 ? `${activeReviewIndex.value + 1} / ${reviewTasks.value.length}` : `0 / ${reviewTasks.value.length}`)
+const canGenerateXml = computed(() => props.draft.status === 'READY' && reviewTasks.value.length === 0)
+const xmlButtonTitle = computed(() => canGenerateXml.value ? '确认标准 Fault 流程图无误后生成最终 XML。' : `当前仍有 ${reviewTasks.value.length} 项待复核，请先完成流程确认。`)
 
 function clampZoom(zoom: number) { return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) }
 function selectNode(node: FaultDraftGraphNode) { selected.value = { type: 'node', value: node }; emit('highlight', node.sourceRefs); emit('selectionChange', selected.value) }
@@ -135,8 +137,8 @@ onMounted(() => nextTick(fitView))
 <template>
   <section class="standard-fault-view">
     <div class="fault-canvas-toolbar">
-      <p class="fault-summary">标准 Fault 流程已生成 · <strong>{{ draft.status }}</strong><span>Steps: {{ draft.isolationSteps.length }} · Ends: {{ draft.procedureEnds.length }}</span></p>
-      <div class="fault-view-actions" aria-label="画布视图工具"><button type="button" @click="fitView">适应画布</button><button type="button" @click="actualSize">实际大小</button><button type="button" aria-label="缩小" @click="adjustZoom(-.1)">−</button><output>{{ zoomPercent }}</output><button type="button" aria-label="放大" @click="adjustZoom(.1)">+</button><button type="button" @click="autoLayout">自动布局</button></div>
+      <p class="fault-summary">标准 Fault 流程已生成 · <strong>{{ draft.status }}</strong><span>Steps: {{ draft.isolationSteps.length }} · Ends: {{ draft.procedureEnds.length }} · 待复核: {{ reviewTasks.length }}</span></p>
+      <div class="fault-view-actions" aria-label="画布视图工具"><button type="button" @click="fitView">适应画布</button><button type="button" @click="actualSize">实际大小</button><button type="button" aria-label="缩小" @click="adjustZoom(-.1)">−</button><output>{{ zoomPercent }}</output><button type="button" aria-label="放大" @click="adjustZoom(.1)">+</button><button type="button" @click="autoLayout">自动布局</button><span v-if="xmlStatus === 'GENERATED'" class="xml-ready-status">✓ XML 已生成</span><button class="xml-output-action" :class="{ generated: xmlStatus === 'GENERATED' }" type="button" :disabled="xmlGenerating || (xmlStatus !== 'GENERATED' && !canGenerateXml)" :title="xmlGenerating ? '正在生成最终 XML…' : xmlButtonTitle" @click="xmlStatus === 'GENERATED' ? emit('viewXml') : emit('generateXml')">{{ xmlGenerating ? '生成中…' : xmlStatus === 'GENERATED' ? '查看最终 XML' : '生成最终 XML' }}</button></div>
       <div v-if="reviewTasks.length" class="review-navigation"><button type="button" class="review-trigger" @click="reviewListOpen = !reviewListOpen">待复核 {{ reviewTasks.length }}</button><button type="button" aria-label="上一项复核任务" @click="navigateReview(-1)">‹</button><span>{{ activeReviewLabel }}</span><button type="button" aria-label="下一项复核任务" @click="navigateReview(1)">›</button><div v-if="reviewListOpen" class="review-popover"><strong>待复核任务</strong><button v-for="(task, index) in reviewTasks" :key="task.id" type="button" :class="{ active: activeReviewIndex === index }" @click="selectReview(index)"><b>{{ index + 1 }}. {{ task.targetType === 'BRANCH' ? '分支' : '步骤' }}</b><span>{{ task.summary }}</span></button></div></div>
     </div>
     <div ref="viewportElement" class="fault-graph-wrap fault-canvas" @wheel="onWheel" @pointerdown="startPan" @pointermove="movePointer" @pointerup="stopPointer" @pointercancel="stopPointer">

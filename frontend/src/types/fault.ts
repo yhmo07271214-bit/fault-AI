@@ -346,3 +346,12 @@ export interface CanonicalFaultFlow {
   status: 'READY' | 'REVIEW_REQUIRED'
   reviewIssues: SemanticIssueSummary[]
 }
+
+export type FaultXmlGenerationStatus = 'NOT_GENERATED' | 'GENERATED' | 'STALE'
+
+export interface FaultXmlCompileResponse {
+  status: 'GENERATED' | 'BLOCKED' | 'FAILED'
+  xmlScope: 'ISOLATION_MAIN_PROCEDURE'
+  xml: string | null
+  issues: string[]
+}

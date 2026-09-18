@@ -6,14 +6,14 @@ import FaultIsolationDraftView from '../FaultIsolationDraftView.vue'
 import CanonicalFlowView from '../CanonicalFlowView.vue'
 import type { Evidence, RecognitionResponse } from '../../types/fault'
 
-type Tab = 'graph' | 'semantic' | 'draft' | 'canonical' | 'xml' | 'debug'
+type Tab = 'graph' | 'semantic' | 'draft' | 'canonical' | 'debug'
 const props = defineProps<{ recognition: RecognitionResponse | null }>()
 const emit = defineEmits<{ highlight: [evidence: Evidence[]]; expandedChange: [expanded: boolean] }>()
 const expanded = ref(false)
 const activeTab = ref<Tab>('graph')
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: 'graph', label: 'AI 语义关系图' }, { id: 'semantic', label: '语义 JSON' }, { id: 'draft', label: 'Fault XSD 草稿' },
-  { id: 'canonical', label: '标准流程' }, { id: 'xml', label: 'Fault XML' }, { id: 'debug', label: '调试信息' },
+  { id: 'canonical', label: '标准流程' }, { id: 'debug', label: '调试信息' },
 ]
 </script>
 
@@ -28,7 +28,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
         <FaultIsolationDraftView v-else-if="activeTab === 'draft' && recognition.faultIsolationDraft" :draft="recognition.faultIsolationDraft" @highlight="emit('highlight', $event)" />
         <CanonicalFlowView v-else-if="activeTab === 'canonical' && recognition.canonicalFlow" :flow="recognition.canonicalFlow" @highlight="emit('highlight', $event)" />
         <div v-else-if="activeTab === 'debug'" class="debug-panel"><p>Request ID: {{ recognition.requestId }}</p><p>Debug Log: {{ recognition.debugLogFileName ?? '无' }}</p><p>Fault Draft: {{ recognition.faultIsolationDraftStatus }}</p><p>Canonical: {{ recognition.canonicalStatus }}</p></div>
-        <div v-else class="tab-panel"><span class="empty-mark" aria-hidden="true">◇</span><p>{{ activeTab === 'xml' ? 'Fault XML 将在后续 Batch 填充。' : '当前识别结果未生成此项。' }}</p></div>
+        <div v-else class="tab-panel"><span class="empty-mark" aria-hidden="true">◇</span><p>当前识别结果未生成此项。</p></div>
       </div>
       <div v-else class="tab-panel"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，可查看技术详情。</p></div>
     </div>

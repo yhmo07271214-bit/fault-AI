@@ -4,10 +4,12 @@ import SourcePanel from '../components/workbench/SourcePanel.vue'
 import RecognitionStatusBar from '../components/workbench/RecognitionStatusBar.vue'
 import FaultInspectorPanel from '../components/workbench/FaultInspectorPanel.vue'
 import TechnicalDetailsPanel from '../components/workbench/TechnicalDetailsPanel.vue'
+import FinalFaultXmlDrawer from '../components/workbench/FinalFaultXmlDrawer.vue'
 import StandardFaultGraphView from '../components/StandardFaultGraphView.vue'
 import { parseWord } from '../api/documents'
 import { recognizeSemantic } from '../api/ai'
-import type { Evidence, ParsedDocument, RecognitionResponse } from '../types/fault'
+import { compileFaultXml } from '../api/faultXml'
+import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionResponse } from '../types/fault'
 import type { FaultGraphSelection } from '../components/workbench/faultSelection'
 
 type SourceMode = 'word' | 'image'
@@ -22,6 +24,10 @@ const recognizing = ref(false)
 const recognition = ref<RecognitionResponse | null>(null)
 const selectedGraphItem = ref<FaultGraphSelection | null>(null)
 const technicalDetailsExpanded = ref(false)
+const xmlGenerationStatus = ref<FaultXmlGenerationStatus>('NOT_GENERATED')
+const xmlResult = ref<FaultXmlCompileResponse | null>(null)
+const xmlDrawerOpen = ref(false)
+const xmlGenerating = ref(false)
 const highlightedCellIds = ref<string[]>([])
 const feedback = ref('')
 const error = ref('')
@@ -60,7 +66,7 @@ async function onFileChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
   error.value = ''; feedback.value = ''; parsedDocument.value = null; recognition.value = null
-  selectedGraphItem.value = null; highlightedCellIds.value = []
+  selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false
   if (!file.name.toLowerCase().endsWith('.docx')) {
     selectedFile.value = null; error.value = '当前仅支持 .docx 格式的 Word 文件。'; return
   }
@@ -76,7 +82,7 @@ async function onFileChange(event: Event) {
 async function startRecognition() {
   error.value = ''
   if (!parsedDocument.value) { error.value = '请先上传 Word / 表格资料。'; return }
-  recognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []
+  recognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false
   recognizing.value = true; feedback.value = 'AI 语义识别中…'; elapsedSeconds.value = 0
   const startedAt = Date.now()
   stopTimer(); recognitionTimer = setInterval(() => { elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000) }, 1000)
@@ -89,9 +95,21 @@ async function startRecognition() {
 
 function highlightEvidence(evidence: Evidence[]) { highlightedCellIds.value = [...new Set(evidence.map((item) => item.cellId))] }
 function clearHighlights() { highlightedCellIds.value = [] }
+async function generateFinalXml() {
+  const draft = recognition.value?.faultIsolationDraft
+  if (!draft || xmlGenerating.value) return
+  error.value = ''; xmlGenerating.value = true
+  try {
+    const result = await compileFaultXml(draft)
+    if (result.status === 'BLOCKED') { error.value = result.issues.join('；'); return }
+    if (!result.xml) { error.value = '最终 XML 未生成，请稍后重试。'; return }
+    xmlResult.value = result; xmlGenerationStatus.value = 'GENERATED'; xmlDrawerOpen.value = true
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : '最终 XML 生成失败，请稍后重试。' }
+  finally { xmlGenerating.value = false }
+}
 function clearWorkspace() {
   stopTimer(); selectedFile.value = null; parsedDocument.value = null; recognition.value = null; selectedGraphItem.value = null
-  highlightedCellIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0
+  highlightedCellIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false
   if (input.value) input.value.value = ''
 }
 onUnmounted(stopTimer)
@@ -117,7 +135,7 @@ onUnmounted(stopTimer)
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
         <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="recognition?.faultIsolationDraft" class="flow-status" :class="recognition.faultIsolationDraft.status.toLowerCase()">{{ recognition.faultIsolationDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="recognition?.faultIsolationDraft" :draft="recognition.faultIsolationDraft" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" />
+        <StandardFaultGraphView v-if="recognition?.faultIsolationDraft" :draft="recognition.faultIsolationDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
         <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>正在识别并构建故障关系</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
         <div v-else class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，标准 Fault 流程将在此生成。</p></div>
@@ -125,5 +143,6 @@ onUnmounted(stopTimer)
       <FaultInspectorPanel :draft="recognition?.faultIsolationDraft ?? null" :selection="selectedGraphItem" @highlight="highlightEvidence" />
     </section>
     <TechnicalDetailsPanel :recognition="recognition" @highlight="highlightEvidence" @expanded-change="technicalDetailsExpanded = $event" />
+    <FinalFaultXmlDrawer :open="xmlDrawerOpen" :result="xmlResult" :source-file-name="parsedDocument?.fileName ?? selectedFile?.name ?? null" @close="xmlDrawerOpen = false" />
   </main>
 </template>
