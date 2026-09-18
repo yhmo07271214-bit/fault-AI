@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faultai.config.AiProperties;
 import com.faultai.dto.document.ParsedDocumentResponse;
 import com.faultai.dto.canonical.CanonicalFaultFlow;
+import com.faultai.dto.faultdraft.FaultIsolationDraft;
 import com.faultai.dto.semantic.FaultSemanticDraft;
 import com.faultai.dto.semantic.RecognitionResponse;
 import com.faultai.dto.semantic.SemanticIssue;
 import com.faultai.service.canonical.CanonicalBuildException;
 import com.faultai.service.canonical.CanonicalFaultFlowBuilder;
+import com.faultai.service.faultdraft.FaultIsolationDraftBuildException;
+import com.faultai.service.faultdraft.FaultIsolationDraftBuilder;
 import com.faultai.service.debug.DebugTrace;
 import com.faultai.service.debug.DebugTraceContext;
 import java.util.List;
@@ -23,6 +26,7 @@ public class AiSemanticRecognitionService {
     private final StableStepIdNormalizer stableStepIdNormalizer;
     private final TopologyFingerprint topologyFingerprint;
     private final CanonicalFaultFlowBuilder canonicalFaultFlowBuilder;
+    private final FaultIsolationDraftBuilder faultIsolationDraftBuilder;
 
     public AiSemanticRecognitionService(
             AiModelClient aiModelClient,
@@ -31,7 +35,8 @@ public class AiSemanticRecognitionService {
             AiProperties properties,
             StableStepIdNormalizer stableStepIdNormalizer,
             TopologyFingerprint topologyFingerprint,
-            CanonicalFaultFlowBuilder canonicalFaultFlowBuilder
+            CanonicalFaultFlowBuilder canonicalFaultFlowBuilder,
+            FaultIsolationDraftBuilder faultIsolationDraftBuilder
     ) {
         this.aiModelClient = aiModelClient;
         this.validator = validator;
@@ -40,6 +45,7 @@ public class AiSemanticRecognitionService {
         this.stableStepIdNormalizer = stableStepIdNormalizer;
         this.topologyFingerprint = topologyFingerprint;
         this.canonicalFaultFlowBuilder = canonicalFaultFlowBuilder;
+        this.faultIsolationDraftBuilder = faultIsolationDraftBuilder;
     }
 
     public RecognitionResponse recognize(ParsedDocumentResponse document) {
@@ -77,6 +83,9 @@ public class AiSemanticRecognitionService {
             String semanticStatus = validation.hasBlockingIssues() ? "REVIEW_REQUIRED" : "READY";
             String canonicalStatus = "FAILED";
             List<String> canonicalIssues = List.of();
+            FaultIsolationDraft faultIsolationDraft = null;
+            String faultIsolationDraftStatus = "FAILED";
+            List<String> faultIsolationDraftIssues = List.of();
             if (validation.hasBlockingIssues()) {
                 trace.line("SEMANTIC_GATE = REVIEW_REQUIRED");
                 validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity()))
@@ -85,7 +94,18 @@ public class AiSemanticRecognitionService {
                 trace.line("SEMANTIC_GATE = READY");
             }
             trace.line("SEMANTIC_RESULT_STATUS=" + semanticStatus + " reviewIssueCount=" + validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity())).count() + " fatalIssueCount=" + validation.errors().size());
-            trace.stage(10, "CANONICAL_BUILD");
+            trace.stage(10, "FAULT_ISOLATION_DRAFT_BUILD");
+            try {
+                faultIsolationDraft = faultIsolationDraftBuilder.build(draft, document);
+                faultIsolationDraftStatus = faultIsolationDraft.status();
+                trace.json("Fault Isolation Draft Builder Output", faultIsolationDraft, objectMapper);
+                trace.line("FAULT_ISOLATION_DRAFT_STATUS=" + faultIsolationDraftStatus + " reviewIssueCount="
+                        + faultIsolationDraft.reviewIssues().size() + " fingerprint=" + faultIsolationDraft.fingerprint());
+            } catch (FaultIsolationDraftBuildException exception) {
+                faultIsolationDraftIssues = exception.getIssues();
+                trace.line("FAULT_ISOLATION_DRAFT_STATUS=FAILED\n" + String.join("\n", faultIsolationDraftIssues));
+            }
+            trace.stage(11, "CANONICAL_BUILD");
             trace.line("Canonical Build START\ninputSemanticFingerprint=" + topologyFingerprint.create(draft));
             try {
                 canonicalFlow = canonicalFaultFlowBuilder.build(draft, document);
@@ -100,7 +120,9 @@ public class AiSemanticRecognitionService {
                 canonicalIssues = exception.getIssues();
                 trace.line("CANONICAL_STATUS=FAILED reviewIssueCount=" + validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity())).count() + " fatalIssueCount=" + canonicalIssues.size() + "\nCanonical Build FAILED\n" + String.join("\n", canonicalIssues));
             }
-            return new RecognitionResponse(draft, "structured", note, rawResponse, topologyFingerprint.create(draft), semanticStatus, canonicalFlow, canonicalStatus, canonicalIssues, validation.issueSummaries(), trace.requestId(), trace.fileName());
+            return new RecognitionResponse(draft, "structured", note, rawResponse, topologyFingerprint.create(draft), semanticStatus,
+                    faultIsolationDraft, faultIsolationDraftStatus, faultIsolationDraftIssues, canonicalFlow, canonicalStatus, canonicalIssues,
+                    validation.issueSummaries(), trace.requestId(), trace.fileName());
         } catch (InvalidSemanticDraftException exception) {
             trace.line("SEMANTIC_RESULT_STATUS=FAILED reviewIssueCount=0 fatalIssueCount=" + exception.getIssues().size() + "\nRecognition failed: " + exception.getMessage());
             throw exception;

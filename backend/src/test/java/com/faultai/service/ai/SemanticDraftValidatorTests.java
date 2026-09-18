@@ -20,6 +20,7 @@ import com.faultai.dto.semantic.SemanticSubject;
 import com.faultai.dto.semantic.SemanticIssue;
 import com.faultai.service.canonical.CanonicalFaultFlowBuilder;
 import com.faultai.service.canonical.CanonicalFaultFlowValidator;
+import com.faultai.service.faultdraft.FaultIsolationDraftBuilder;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -98,6 +99,7 @@ class SemanticDraftValidatorTests {
                 .at("/properties/steps/items/properties/branches/items/required");
 
         assertThat(required.toString()).contains("transitionAction");
+        assertThat(required.toString()).contains("answerRole");
     }
 
     @Test
@@ -119,7 +121,7 @@ class SemanticDraftValidatorTests {
         AiProperties properties = new AiProperties();
         properties.setInputMode("structured");
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, properties,
-                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder());
+                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
 
         var response = service.recognize(sourceDocument());
 
@@ -134,7 +136,7 @@ class SemanticDraftValidatorTests {
     void invalidJsonDoesNotBecomeAFalseSuccess() {
         AiModelClient modelClient = (systemPrompt, document) -> "not-json";
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, new AiProperties(),
-                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder());
+                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
 
         assertThatThrownBy(() -> service.recognize(sourceDocument()))
                 .isInstanceOf(InvalidSemanticDraftException.class)
@@ -147,7 +149,7 @@ class SemanticDraftValidatorTests {
                 List.of(new SemanticIssue("TRANSITION_ACTION_AMBIGUOUS", "warning", "分支的独立过渡动作未能可靠提取。")));
         String rawDraft = objectMapper.writeValueAsString(draft);
         AiSemanticRecognitionService service = new AiSemanticRecognitionService((prompt, document) -> rawDraft, validator, objectMapper,
-                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder());
+                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
 
         var response = service.recognize(sourceDocument());
 
@@ -166,6 +168,27 @@ class SemanticDraftValidatorTests {
         assertThat(issue.severity()).isEqualTo("blocking");
     }
 
+    @Test
+    void doesNotDuplicateADeclaredUnresolvedTargetIssueForTheSameBranch() {
+        Evidence evidence = new Evidence("t0-r0-c0", "检查电源");
+        LogicalStep step = new LogicalStep("STEP-T0-R0-C0", null, null, null,
+                new SemanticAction("检查电源", List.of(evidence)), new SemanticDecision("choice", "状态", null, List.of(evidence)),
+                List.of(new SemanticBranch("待确认", null, new BranchTarget("unresolved", null, null, List.of("STEP-X")),
+                        List.of(evidence), 0.5, List.of(new SemanticIssue("TARGET_STEP_UNRESOLVED", "blocking", "AI 已标记目标待确认。")))),
+                List.of(), 0.5, List.of());
+
+        var result = validator.validate(new FaultSemanticDraft(new DocumentSummary(null, null), List.of(step), List.of()), sourceDocument());
+
+        assertThat(result.issueSummaries()).filteredOn(issue -> issue.code().equals("TARGET_STEP_UNRESOLVED")
+                && "STEP-T0-R0-C0".equals(issue.stepId()) && Integer.valueOf(0).equals(issue.branchIndex())).hasSize(1);
+    }
+
+    @Test
+    void promptDefinesEndAsTheCurrentSourceScopeBoundaryWithoutSampleSpecificWords() {
+        assertThat(FaultSemanticPrompt.SYSTEM).contains("当前源资料范围内的终止");
+        assertThat(FaultSemanticPrompt.SYSTEM).doesNotContain("检查配电柜供电");
+    }
+
     private FaultSemanticDraft validDraft() {
         Evidence firstEvidence = new Evidence("t0-r0-c0", "检查电源");
         Evidence secondEvidence = new Evidence("t0-r1-c0", "完成检查");
@@ -175,7 +198,10 @@ class SemanticDraftValidatorTests {
                 List.of(), 0.8, List.of());
         LogicalStep first = new LogicalStep(null, "LOCAL_001", "1", new SemanticSubject("电源", List.of(firstEvidence)),
                 new SemanticAction("检查电源", List.of(firstEvidence)), new SemanticDecision("yesNo", "是否供电？", null, List.of(firstEvidence)),
-                List.of(new SemanticBranch("供电正常", null, new BranchTarget("step", "LOCAL_002", null, List.of()), List.of(firstEvidence), 0.9, List.of())),
+                List.of(
+                        new SemanticBranch("供电正常", "yes", null, new BranchTarget("step", "LOCAL_002", null, List.of()), List.of(firstEvidence), 0.9, List.of()),
+                        new SemanticBranch("供电异常", "no", null, new BranchTarget("end", null, "结束本次检查", List.of()), List.of(firstEvidence), 0.9, List.of())
+                ),
                 List.of(), 0.9, List.of());
         return new FaultSemanticDraft(new DocumentSummary(null, null), List.of(first, second), List.of());
     }
@@ -183,6 +209,8 @@ class SemanticDraftValidatorTests {
     private CanonicalFaultFlowBuilder canonicalBuilder() {
         return new CanonicalFaultFlowBuilder(validator, new CanonicalFaultFlowValidator());
     }
+
+    private FaultIsolationDraftBuilder faultDraftBuilder() { return new FaultIsolationDraftBuilder(validator); }
 
     private ParsedDocumentResponse sourceDocument() {
         TableCell firstCell = new TableCell("t0-r0-c0", 0, 0, "检查电源", List.of("检查电源"), 1, 1, false, new RawMergeInfo(null, null, null));

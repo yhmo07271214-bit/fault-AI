@@ -15,6 +15,7 @@ import com.faultai.dto.semantic.SemanticIssueSummary;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +53,7 @@ public class SemanticDraftValidator {
                     SemanticBranch branch = step.branches().get(index);
                     if (branch != null) trace.line("BRANCH sourceStepId=" + step.id() + " branchIndex=" + index + " condition=" + branch.condition()
                             + " transitionAction=" + (branch.transitionAction() == null ? null : branch.transitionAction().text())
+                            + " answerRole=" + branch.answerRole()
                             + " target.type=" + (branch.target() == null ? null : branch.target().type())
                             + " target.stepId=" + (branch.target() == null ? null : branch.target().stepId())
                             + " target.text=" + (branch.target() == null ? null : branch.target().text())
@@ -128,11 +130,14 @@ public class SemanticDraftValidator {
 
         for (LogicalStep step : steps) {
             if (step == null || step.branches() == null) continue;
+            int branchIndex = 0;
             for (SemanticBranch branch : step.branches()) {
                 if (branch == null) {
                     errors.add("Step " + step.id() + " 的 branch 必须是对象。");
+                    branchIndex++;
                     continue;
                 }
+                validateAnswerRole(step, branch, branchIndex, errors, topologyIssues);
                 if (!StringUtils.hasText(branch.condition())) topologyIssues.add(issue("BRANCH_CONDITION_MISSING", "Step " + step.id() + " 的 Branch condition 缺失，需人工确认。"));
                 validateEvidence(branch.evidence(), cellIds, "Step " + step.id() + " branch", errors);
                 if (branch.transitionAction() != null) {
@@ -150,10 +155,13 @@ public class SemanticDraftValidator {
                     if (!StringUtils.hasText(target.stepId()) || StringUtils.hasText(target.text())) {
                         errors.add("Step " + step.id() + " 的 step target 必须包含 stepId，且不能携带 end text。");
                     } else if (!stepIds.contains(target.stepId())) {
-                        topologyIssues.add(new SemanticIssue("TARGET_STEP_UNRESOLVED", "blocking", "Step " + step.id() + " 的 target Step 不存在，需要人工确认。"));
+                        addUnresolvedTargetIssueIfMissing(step, branch, topologyIssues,
+                                "Step " + step.id() + " 的 target Step 不存在，需要人工确认。");
+                        traceTargetClassification(step.id(), branchIndex, "step", 0, "INSUFFICIENT_SOURCE_TARGET");
                     } else {
                         outgoing.get(step.id()).add(target.stepId());
                         incoming.compute(target.stepId(), (ignored, count) -> count + 1);
+                        traceTargetClassification(step.id(), branchIndex, "step", 1, "MATCHED_IN_TABLE_STEP");
                         if (isExactTargetStepReference(branch, stepsById.get(target.stepId()))) {
                             topologyIssues.add(issue("TRANSITION_ACTION_TARGET_REFERENCE", "Step " + step.id() + " 的 transitionAction 与目标 Step 的现有 subject/action 完全相同，请复核是否仅为目标引用。"));
                         }
@@ -167,12 +175,17 @@ public class SemanticDraftValidator {
                         errors.add("Step " + step.id() + " 的 end target 不得与 transitionAction 重复表达同一内容。");
                     } else {
                         endTargets.compute(step.id(), (ignored, count) -> count + 1);
+                        traceTargetClassification(step.id(), branchIndex, "end", 0, "NO_IN_TABLE_STEP_TREAT_AS_END");
                     }
                 } else if (target.candidateStepIds() == null) {
                     errors.add("Step " + step.id() + " 的 unresolved target 必须包含 candidateStepIds 数组。");
                 } else {
-                    topologyIssues.add(new SemanticIssue("TARGET_STEP_UNRESOLVED", "blocking", "Step " + step.id() + " 的 Branch target 待人工确认。"));
+                    addUnresolvedTargetIssueIfMissing(step, branch, topologyIssues,
+                            "Step " + step.id() + " 的 Branch target 待人工确认。");
+                    traceTargetClassification(step.id(), branchIndex, "unresolved", target.candidateStepIds().size(),
+                            target.candidateStepIds().size() > 1 ? "AMBIGUOUS_IN_TABLE_TARGET" : "INSUFFICIENT_SOURCE_TARGET");
                 }
+                branchIndex++;
             }
         }
         if (!errors.isEmpty()) return;
@@ -196,6 +209,45 @@ public class SemanticDraftValidator {
             }
         }
         if (cycle && !entries.isEmpty()) topologyIssues.add(issue("TOPOLOGY_CYCLE", "检测到 Step 环路；入口按源流程首个 Logical Step 确定。"));
+    }
+
+    private void addUnresolvedTargetIssueIfMissing(LogicalStep step, SemanticBranch branch, List<SemanticIssue> topologyIssues, String message) {
+        boolean declared = branch.issues() != null && branch.issues().stream()
+                .filter(item -> item != null).map(SemanticIssue::code).anyMatch("TARGET_STEP_UNRESOLVED"::equals);
+        if (!declared) topologyIssues.add(new SemanticIssue("TARGET_STEP_UNRESOLVED", "blocking", message));
+    }
+
+    private void traceTargetClassification(String stepId, int branchIndex, String targetType, int candidateCount, String reason) {
+        DebugTrace trace = DebugTraceContext.current();
+        if (trace != null) trace.line("TARGET_CLASSIFICATION sourceStepId=" + stepId + " branchIndex=" + branchIndex
+                + " targetType=" + targetType + " inTableCandidateCount=" + candidateCount + " reason=" + reason);
+    }
+
+    private void validateAnswerRole(LogicalStep step, SemanticBranch branch, int branchIndex, List<String> errors, List<SemanticIssue> topologyIssues) {
+        String decisionType = step.decision() == null ? null : step.decision().type();
+        if (!"yesNo".equals(decisionType)) {
+            if (branch.answerRole() != null) errors.add("Step " + step.id() + " 的 " + decisionType + " branch answerRole 必须为 null。");
+            return;
+        }
+        if (branch.answerRole() != null && !isAnswerRole(branch.answerRole())) {
+            errors.add("Step " + step.id() + " 的 yesNo branch answerRole 只能为 yes、no 或 null。");
+        }
+        if (!isAnswerRole(branch.answerRole())) {
+            topologyIssues.add(new SemanticIssue("YES_NO_ROLE_AMBIGUOUS", "blocking",
+                    "Step " + step.id() + " 的 Branch " + branchIndex + " 未能可靠确定 yes/no 角色，需要人工确认。"));
+        }
+        long yesCount = step.branches().stream().filter(item -> item != null && "yes".equals(item.answerRole())).count();
+        long noCount = step.branches().stream().filter(item -> item != null && "no".equals(item.answerRole())).count();
+        if (step.branches().size() != 2 || yesCount != 1 || noCount != 1) {
+            String message = "Step " + step.id() + " 的 yesNo 分支必须恰有两个且分别为一个 yes、一个 no，需要人工确认。";
+            if (topologyIssues.stream().noneMatch(issue -> "YES_NO_ROLE_AMBIGUOUS".equals(issue.code()) && message.equals(issue.message()))) {
+                topologyIssues.add(new SemanticIssue("YES_NO_ROLE_AMBIGUOUS", "blocking", message));
+            }
+        }
+    }
+
+    private boolean isAnswerRole(String answerRole) {
+        return "yes".equals(answerRole) || "no".equals(answerRole);
     }
 
     private boolean canReachEnd(String stepId, Map<String, Set<String>> outgoing, Map<String, Integer> endTargets, Set<String> visiting) {
@@ -286,7 +338,16 @@ public class SemanticDraftValidator {
             if (!exists && addLocatedGeneratedIssue(result, draft, effective)) continue;
             if (!exists) result.add(new SemanticIssueSummary(effective.code(), effective.severity(), effective.message(), null, null, List.of()));
         }
-        return List.copyOf(result);
+        return deduplicateSummaries(result);
+    }
+
+    private List<SemanticIssueSummary> deduplicateSummaries(List<SemanticIssueSummary> summaries) {
+        Map<String, SemanticIssueSummary> result = new LinkedHashMap<>();
+        for (SemanticIssueSummary item : summaries) {
+            String key = item.code() + "\u0000" + item.stepId() + "\u0000" + item.branchIndex();
+            result.putIfAbsent(key, item);
+        }
+        return List.copyOf(result.values());
     }
 
     private boolean addLocatedGeneratedIssue(List<SemanticIssueSummary> result, FaultSemanticDraft draft, SemanticIssue issue) {

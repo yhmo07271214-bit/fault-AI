@@ -135,6 +135,7 @@ export interface BranchTarget {
 
 export interface SemanticBranch {
   condition: string | null
+  answerRole: 'yes' | 'no' | null
   transitionAction: SemanticAction | null
   target: BranchTarget
   evidence: Evidence[]
@@ -168,12 +169,37 @@ export interface RecognitionResponse {
   rawModelResponse: string
   semanticTopologyFingerprint: string
   semanticStatus: 'READY' | 'REVIEW_REQUIRED'
+  faultIsolationDraft: FaultIsolationDraft | null
+  faultIsolationDraftStatus: 'READY' | 'REVIEW_REQUIRED' | 'FAILED'
+  faultIsolationDraftIssues: string[]
   canonicalFlow: CanonicalFaultFlow | null
   canonicalStatus: 'READY' | 'REVIEW_REQUIRED' | 'FAILED'
   canonicalIssues: string[]
   semanticIssues: SemanticIssueSummary[]
   requestId: string
   debugLogFileName: string | null
+}
+
+export interface FaultDraftReviewIssue {
+  code: string
+  message: string
+  sourceSemanticStepId: string | null
+  branchIndex: number | null
+  sourceRefs: Evidence[]
+  relatedText: string | null
+  candidateTargetIds: string[]
+}
+
+export interface FaultIsolationDraft {
+  documentSummary: DocumentSummary
+  entryStepId: string
+  isolationSteps: unknown[]
+  procedureEnds: unknown[]
+  unmappedItems: unknown[]
+  reviewIssues: FaultDraftReviewIssue[]
+  sourceMap: unknown[]
+  status: 'READY' | 'REVIEW_REQUIRED'
+  fingerprint: string
 }
 
 export interface CanonicalComponent {

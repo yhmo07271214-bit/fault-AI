@@ -5,11 +5,12 @@ import ParsedDocumentContent from '../components/ParsedDocumentContent.vue'
 import SemanticDraftView from '../components/SemanticDraftView.vue'
 import SemanticGraph from '../components/SemanticGraph.vue'
 import CanonicalFlowView from '../components/CanonicalFlowView.vue'
+import FaultIsolationDraftView from '../components/FaultIsolationDraftView.vue'
 import { parseWord } from '../api/documents'
 import { recognizeSemantic } from '../api/ai'
 import type { Evidence, ParsedDocument, RecognitionResponse } from '../types/fault'
 
-type Tab = 'semantic' | 'flow' | 'xml'
+type Tab = 'semantic' | 'draft' | 'flow' | 'xml'
 
 const input = ref<HTMLInputElement>()
 const selectedFile = ref<File | null>(null)
@@ -73,11 +74,11 @@ async function startRecognition() {
     recognition.value = await recognizeSemantic(parsedDocument.value)
     highlightedCellIds.value = []
     activeTab.value = 'semantic'
-    feedback.value = recognition.value.canonicalStatus === 'READY'
-      ? 'AI 语义识别及 Canonical Fault Flow 生成完成。'
-      : recognition.value.canonicalStatus === 'REVIEW_REQUIRED'
-        ? 'AI 语义识别完成，Canonical Fault Flow 已生成，但存在需要人工复核的内容。'
-        : `AI 语义识别完成，Semantic 校验通过；Canonical Fault Flow 生成失败：${recognition.value.canonicalIssues.join('；')}`
+    feedback.value = recognition.value.faultIsolationDraftStatus === 'READY'
+      ? 'AI 语义识别完成，Fault XSD Draft 已生成。'
+      : recognition.value.faultIsolationDraftStatus === 'REVIEW_REQUIRED'
+        ? 'AI 语义识别完成，Fault XSD Draft 已生成，但存在需要人工复核的内容。'
+        : `AI 语义识别完成，Fault XSD Draft 生成失败：${recognition.value.faultIsolationDraftIssues.join('；')}`
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'AI 识别失败，请稍后重试。'
   } finally {
@@ -105,6 +106,7 @@ function clearWorkspace() {
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: 'semantic', label: 'AI 语义结果' },
+  { id: 'draft', label: 'Fault XSD Draft' },
   { id: 'flow', label: 'Canonical Fault Flow' },
   { id: 'xml', label: 'Fault XML' },
 ]
@@ -161,6 +163,12 @@ const tabs: Array<{ id: Tab; label: string }> = [
       <div v-if="activeTab === 'semantic' && recognition" class="semantic-tab-panel" role="tabpanel">
         <SemanticDraftView :draft="recognition.draft" :raw-model-response="recognition.rawModelResponse" :semantic-topology-fingerprint="recognition.semanticTopologyFingerprint" @highlight="highlightEvidence" />
       </div>
+      <div v-else-if="activeTab === 'draft' && recognition?.faultIsolationDraft" class="semantic-tab-panel" role="tabpanel">
+        <FaultIsolationDraftView :draft="recognition.faultIsolationDraft" @highlight="highlightEvidence" />
+      </div>
+      <div v-else-if="activeTab === 'draft' && recognition?.faultIsolationDraftStatus === 'FAILED'" class="tab-panel" role="tabpanel">
+        <span class="empty-mark" aria-hidden="true">!</span><p>Fault XSD Draft 生成失败：{{ recognition.faultIsolationDraftIssues.join('；') }}</p>
+      </div>
       <div v-else-if="activeTab === 'flow' && recognition?.canonicalFlow" class="semantic-tab-panel" role="tabpanel">
         <CanonicalFlowView :flow="recognition.canonicalFlow" @highlight="highlightEvidence" />
       </div>
@@ -169,7 +177,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
       </div>
       <div v-else class="tab-panel" role="tabpanel">
         <span class="empty-mark" aria-hidden="true">◇</span>
-        <p>{{ activeTab === 'flow' ? '请先上传 Word 并开始识别。' : `${tabs.find((tab) => tab.id === activeTab)?.label }将在后续 Batch 填充。` }}</p>
+        <p>{{ activeTab === 'flow' || activeTab === 'draft' ? '请先上传 Word 并开始识别。' : `${tabs.find((tab) => tab.id === activeTab)?.label }将在后续 Batch 填充。` }}</p>
       </div>
     </section>
   </main>

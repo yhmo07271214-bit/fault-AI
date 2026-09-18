@@ -63,7 +63,7 @@ public class StableStepIdNormalizer {
                 if ("unresolved".equals(branch.target().type())) {
                     List<String> candidates = branch.target().candidateStepIds() == null ? List.of() : branch.target().candidateStepIds().stream()
                             .map(candidate -> stableIdByLocalId.getOrDefault(candidate, candidate)).toList();
-                    branches.add(new SemanticBranch(branch.condition(), branch.transitionAction(),
+                    branches.add(new SemanticBranch(branch.condition(), branch.answerRole(), branch.transitionAction(),
                             new BranchTarget("unresolved", null, null, candidates), branch.evidence(), branch.confidence(), branch.issues()));
                     continue;
                 }
@@ -74,12 +74,12 @@ public class StableStepIdNormalizer {
                 String targetStableId = stableIdByLocalId.get(branch.target().stepId());
                 if (targetStableId == null) {
                     if (trace != null) trace.line("TARGET_UNRESOLVED source=" + step.aiLocalId() + " target.aiLocalId=" + branch.target().stepId());
-                    branches.add(new SemanticBranch(branch.condition(), branch.transitionAction(),
+                    branches.add(new SemanticBranch(branch.condition(), branch.answerRole(), branch.transitionAction(),
                             new BranchTarget("unresolved", null, null, List.of()), branch.evidence(), branch.confidence(), branch.issues()));
                     continue;
                 }
                 if (trace != null) trace.line("TARGET_REWRITE source=" + step.aiLocalId() + " target.aiLocalId=" + branch.target().stepId() + " -> target.stableId=" + targetStableId);
-                branches.add(new SemanticBranch(branch.condition(), branch.transitionAction(),
+                branches.add(new SemanticBranch(branch.condition(), branch.answerRole(), branch.transitionAction(),
                         new BranchTarget("step", targetStableId, null, List.of()), branch.evidence(), branch.confidence(), branch.issues()));
             }
             String stableId = stableIdByLocalId.get(step.aiLocalId());
