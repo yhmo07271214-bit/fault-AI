@@ -6,11 +6,12 @@ import SemanticDraftView from '../components/SemanticDraftView.vue'
 import SemanticGraph from '../components/SemanticGraph.vue'
 import CanonicalFlowView from '../components/CanonicalFlowView.vue'
 import FaultIsolationDraftView from '../components/FaultIsolationDraftView.vue'
+import StandardFaultGraphView from '../components/StandardFaultGraphView.vue'
 import { parseWord } from '../api/documents'
 import { recognizeSemantic } from '../api/ai'
 import type { Evidence, ParsedDocument, RecognitionResponse } from '../types/fault'
 
-type Tab = 'semantic' | 'draft' | 'flow' | 'xml'
+type Tab = 'semantic' | 'standard' | 'draft' | 'flow' | 'xml'
 
 const input = ref<HTMLInputElement>()
 const selectedFile = ref<File | null>(null)
@@ -106,6 +107,7 @@ function clearWorkspace() {
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: 'semantic', label: 'AI 语义结果' },
+  { id: 'standard', label: '标准故障流程图' },
   { id: 'draft', label: 'Fault XSD Draft' },
   { id: 'flow', label: 'Canonical Fault Flow' },
   { id: 'xml', label: 'Fault XML' },
@@ -163,6 +165,12 @@ const tabs: Array<{ id: Tab; label: string }> = [
       <div v-if="activeTab === 'semantic' && recognition" class="semantic-tab-panel" role="tabpanel">
         <SemanticDraftView :draft="recognition.draft" :raw-model-response="recognition.rawModelResponse" :semantic-topology-fingerprint="recognition.semanticTopologyFingerprint" @highlight="highlightEvidence" />
       </div>
+      <div v-else-if="activeTab === 'standard' && recognition?.faultIsolationDraft" class="semantic-tab-panel" role="tabpanel">
+        <StandardFaultGraphView :draft="recognition.faultIsolationDraft" @highlight="highlightEvidence" />
+      </div>
+      <div v-else-if="activeTab === 'standard' && recognition?.faultIsolationDraftStatus === 'FAILED'" class="tab-panel" role="tabpanel">
+        <span class="empty-mark" aria-hidden="true">!</span><p>标准 Fault 流程图无法生成：{{ recognition.faultIsolationDraftIssues.join('；') }}</p>
+      </div>
       <div v-else-if="activeTab === 'draft' && recognition?.faultIsolationDraft" class="semantic-tab-panel" role="tabpanel">
         <FaultIsolationDraftView :draft="recognition.faultIsolationDraft" @highlight="highlightEvidence" />
       </div>
@@ -177,7 +185,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
       </div>
       <div v-else class="tab-panel" role="tabpanel">
         <span class="empty-mark" aria-hidden="true">◇</span>
-        <p>{{ activeTab === 'flow' || activeTab === 'draft' ? '请先上传 Word 并开始识别。' : `${tabs.find((tab) => tab.id === activeTab)?.label }将在后续 Batch 填充。` }}</p>
+        <p>{{ activeTab === 'flow' || activeTab === 'draft' || activeTab === 'standard' ? '请先上传 Word 并开始识别。' : `${tabs.find((tab) => tab.id === activeTab)?.label }将在后续 Batch 填充。` }}</p>
       </div>
     </section>
   </main>

@@ -5,7 +5,7 @@ frontend/.tsbuildinfo.*
 
 # Backend
 backend/target/
-backend/logs/fault-ai-debug/
+backend/logs/
 
 # IDE and OS files
 .env.local

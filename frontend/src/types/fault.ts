@@ -190,14 +190,76 @@ export interface FaultDraftReviewIssue {
   candidateTargetIds: string[]
 }
 
+export interface FaultActionDraft {
+  text: string
+  sourceRefs: Evidence[]
+}
+
+export interface FaultQuestionDraft {
+  text: string | null
+  sourceType: 'EXPLICIT_QUESTION' | 'CRITERION' | 'MISSING'
+  sourceRefs: Evidence[]
+}
+
+export interface FaultAnswerLinkDraft {
+  sourceCondition: string | null
+  targetRefId: string | null
+  targetType: 'STEP' | 'END' | 'UNRESOLVED'
+  candidateStepIds: string[]
+  reviewStatus: 'READY' | 'REVIEW_REQUIRED'
+  reviewIssues: FaultDraftReviewIssue[]
+  sourceRefs: Evidence[]
+}
+
+export interface FaultAnswerDraft {
+  type: 'YES_NO' | 'CHOICES'
+  yesAnswer: FaultAnswerLinkDraft | null
+  noAnswer: FaultAnswerLinkDraft | null
+  choices: FaultAnswerLinkDraft[]
+}
+
+export interface IsolationStepDraft {
+  id: string
+  sourceSemanticStepId: string
+  actions: FaultActionDraft[]
+  question: FaultQuestionDraft | null
+  answer: FaultAnswerDraft | null
+  reviewStatus: 'READY' | 'REVIEW_REQUIRED'
+  reviewIssues: FaultDraftReviewIssue[]
+  sourceRefs: Evidence[]
+}
+
+export interface IsolationProcedureEndDraft {
+  id: string
+  sourceSemanticStepId: string
+  sourceBranchIndex: number | null
+  heading: string
+  actions: FaultActionDraft[]
+  sourceRefs: Evidence[]
+}
+
+export interface FaultUnmappedItem {
+  type: string
+  sourceSemanticStepId: string
+  text: string | null
+  sourceRefs: Evidence[]
+}
+
+export interface FaultDraftSourceMapEntry {
+  faultDraftId: string
+  sourceSemanticStepId: string
+  sourceBranchIndex: number | null
+  sourceRefs: Evidence[]
+}
+
 export interface FaultIsolationDraft {
   documentSummary: DocumentSummary
   entryStepId: string
-  isolationSteps: unknown[]
-  procedureEnds: unknown[]
-  unmappedItems: unknown[]
+  isolationSteps: IsolationStepDraft[]
+  procedureEnds: IsolationProcedureEndDraft[]
+  unmappedItems: FaultUnmappedItem[]
   reviewIssues: FaultDraftReviewIssue[]
-  sourceMap: unknown[]
+  sourceMap: FaultDraftSourceMapEntry[]
   status: 'READY' | 'REVIEW_REQUIRED'
   fingerprint: string
 }
