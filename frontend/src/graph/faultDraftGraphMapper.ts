@@ -243,6 +243,19 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
   const rows = new Map<number, number[]>()
   components.forEach((_, index) => rows.set(levels.get(index) ?? 0, [...(rows.get(levels.get(index) ?? 0) ?? []), index]))
   rows.forEach((componentIds) => componentIds.sort(componentOrder(components)))
+  // Internal Action → Action / Question links stay visually close. A branch into
+  // another Step receives a larger vertical gap so the Step grouping reads
+  // naturally without introducing a business-level Step container.
+  const levelY = new Map<number, number>()
+  const orderedLevels = [...rows.keys()].sort((left, right) => left - right)
+  orderedLevels.forEach((level, index) => {
+    if (index === 0) { levelY.set(level, 96); return }
+    const previous = orderedLevels[index - 1]
+    const internalBetweenRows = bareEdges.some((edge) => edge.kind === 'internal'
+      && levels.get(componentOf.get(edge.from)!) === previous
+      && levels.get(componentOf.get(edge.to)!) === level)
+    levelY.set(level, levelY.get(previous)! + (internalBetweenRows ? 138 : 224))
+  })
   const positioned: FaultDraftGraphNode[] = []
   let maxColumns = 1
   for (const [level, componentIds] of [...rows.entries()].sort(([a], [b]) => a - b)) {
@@ -250,7 +263,7 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
     componentIds.forEach((component) => {
       [...components[component]].sort().forEach((id, memberIndex) => {
         const node = nodes.get(id)!
-        positioned.push({ ...node, component, level, x: 145 + (column + memberIndex) * 244, y: 96 + level * 172 })
+        positioned.push({ ...node, component, level, x: 145 + (column + memberIndex) * 244, y: levelY.get(level)! })
       })
       column += Math.max(1, components[component].length) + 0.35
     })
@@ -264,8 +277,8 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
     const backEdge = from.component === to.component || to.level <= from.level
     return { ...edge, backEdge, backRoute: backEdge ? backRoute++ : -1 }
   })
-  const maxLevel = Math.max(0, ...rows.keys())
-  return { nodes: positioned, edges, width: Math.max(680, maxColumns * 244 + 110), height: Math.max(340, (maxLevel + 1) * 172 + 95, backRoute * 30 + 110) }
+  const maxNodeY = Math.max(96, ...positioned.map((node) => node.y))
+  return { nodes: positioned, edges, width: Math.max(680, maxColumns * 244 + 110), height: Math.max(340, maxNodeY + 150, backRoute * 30 + 110) }
 }
 
 function componentOrder(components: string[][]) {

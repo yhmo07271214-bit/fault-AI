@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { ParsedDocument, TableCell } from '../types/fault'
 
 const props = withDefaults(defineProps<{ document: ParsedDocument; highlightedCellIds?: string[] }>(), { highlightedCellIds: () => [] })
@@ -10,7 +10,11 @@ watch(() => props.highlightedCellIds, (ids) => {
     if (block.type !== 'table') continue
     for (const row of block.rows) {
       const found = row.cells.find((cell) => ids.includes(cell.cellId))
-      if (found) { selectedCell.value = found; return }
+      if (found) {
+        selectedCell.value = found
+        nextTick(() => document.querySelector<HTMLElement>(`[data-cell-id="${CSS.escape(found.cellId)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+        return
+      }
     }
   }
 }, { deep: true })
@@ -37,6 +41,7 @@ const selectedTableIndex = computed(() => {
                 :rowspan="cell.rowSpan"
                 :colspan="cell.colSpan"
                 :class="{ selected: selectedCell?.cellId === cell.cellId, 'ai-highlight': highlightedCellIds.includes(cell.cellId) }"
+                :data-cell-id="cell.cellId"
                 tabindex="0"
                 @click="selectedCell = cell"
                 @keydown.enter="selectedCell = cell"
