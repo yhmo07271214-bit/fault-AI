@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { mapFaultDraftToGraph, type FaultDraftGraphEdge, type FaultDraftGraphNode } from '../graph/faultDraftGraphMapper'
+import { mapFaultDraftToGraphWithTiming, type FaultDraftGraphEdge, type FaultDraftGraphNode } from '../graph/faultDraftGraphMapper'
 import { aggregateReviewTasks, type ReviewTask } from '../review/reviewTaskAggregator'
 import type { Evidence, FaultIsolationDraft, FaultXmlGenerationStatus } from '../types/fault'
 import type { FaultGraphSelection } from './workbench/faultSelection'
@@ -12,8 +12,13 @@ const MIN_ZOOM = .35
 const MAX_ZOOM = 1.8
 const FIT_PADDING = 48
 const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean }>(), { xmlStatus: 'NOT_GENERATED', xmlGenerating: false })
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; generateXml: []; viewXml: [] }>()
-const graph = computed(() => mapFaultDraftToGraph(props.draft))
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
+const graphPerformance = ref({ graphMappingMs: 0, graphLayoutMs: 0 })
+const graph = computed(() => {
+  const measured = mapFaultDraftToGraphWithTiming(props.draft)
+  graphPerformance.value = { graphMappingMs: measured.graphMappingMs, graphLayoutMs: measured.graphLayoutMs }
+  return measured.graph
+})
 const reviewTasks = computed(() => aggregateReviewTasks(props.draft))
 const selected = ref<FaultGraphSelection | null>(null)
 const viewportElement = ref<HTMLElement | null>(null)
@@ -131,7 +136,7 @@ function navigateReview(direction: number) {
   selectReview(activeReviewIndex.value < 0 ? (direction > 0 ? 0 : reviewTasks.value.length - 1) : (activeReviewIndex.value + direction + reviewTasks.value.length) % reviewTasks.value.length)
 }
 watch(() => props.draft, () => { layoutOverrides.value = {}; selected.value = null; activeReviewIndex.value = -1; nextTick(fitView) }, { immediate: true })
-onMounted(() => nextTick(fitView))
+onMounted(() => nextTick(() => { fitView(); nextTick(() => emit('canvasRendered', graphPerformance.value)) }))
 </script>
 
 <template>

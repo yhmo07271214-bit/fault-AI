@@ -19,5 +19,6 @@ public record RecognitionResponse(
         List<String> canonicalIssues,
         List<SemanticIssueSummary> semanticIssues,
         String requestId,
-        String debugLogFileName
+        String debugLogFileName,
+        RecognitionTiming timing
 ) {}

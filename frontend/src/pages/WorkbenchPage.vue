@@ -9,7 +9,7 @@ import StandardFaultGraphView from '../components/StandardFaultGraphView.vue'
 import { parseWord } from '../api/documents'
 import { recognizeSemantic } from '../api/ai'
 import { compileFaultXml } from '../api/faultXml'
-import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionResponse } from '../types/fault'
+import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionFrontendTiming, RecognitionResponse } from '../types/fault'
 import type { FaultGraphSelection } from '../components/workbench/faultSelection'
 
 type SourceMode = 'word' | 'image'
@@ -28,11 +28,13 @@ const xmlGenerationStatus = ref<FaultXmlGenerationStatus>('NOT_GENERATED')
 const xmlResult = ref<FaultXmlCompileResponse | null>(null)
 const xmlDrawerOpen = ref(false)
 const xmlGenerating = ref(false)
+const frontendTiming = ref<RecognitionFrontendTiming | null>(null)
 const highlightedCellIds = ref<string[]>([])
 const feedback = ref('')
 const error = ref('')
 const elapsedSeconds = ref(0)
 let recognitionTimer: ReturnType<typeof setInterval> | undefined
+let frontendRecognitionStartedAt: number | null = null
 
 const fileSize = computed(() => {
   const bytes = selectedFile.value?.size
@@ -51,10 +53,10 @@ const statusMessage = computed(() => {
   if (recognizing.value) return 'AI 语义识别中…'
   if (uploading.value) return '正在解析原始资料…'
   if (recognition.value) return recognition.value.faultIsolationDraftStatus === 'REVIEW_REQUIRED'
-    ? '识别完成，存在需要人工复核的内容。'
+    ? `识别完成，存在需要人工复核的内容。${frontendTiming.value?.userPerceivedTotalMs ? ` 总耗时 ${(frontendTiming.value.userPerceivedTotalMs / 1000).toFixed(1)}s` : ''}`
     : recognition.value.faultIsolationDraftStatus === 'FAILED'
       ? `识别完成，但标准流程图未生成：${recognition.value.faultIsolationDraftIssues.join('；')}`
-      : '识别完成，标准 Fault 流程已生成。'
+      : `识别完成，标准 Fault 流程已生成。${frontendTiming.value?.userPerceivedTotalMs ? ` 总耗时 ${(frontendTiming.value.userPerceivedTotalMs / 1000).toFixed(1)}s` : ''}`
   return feedback.value || '请选择 Word / 表格资料开始验证。'
 })
 
@@ -66,7 +68,7 @@ async function onFileChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
   error.value = ''; feedback.value = ''; parsedDocument.value = null; recognition.value = null
-  selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false
+  selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   if (!file.name.toLowerCase().endsWith('.docx')) {
     selectedFile.value = null; error.value = '当前仅支持 .docx 格式的 Word 文件。'; return
   }
@@ -82,18 +84,27 @@ async function onFileChange(event: Event) {
 async function startRecognition() {
   error.value = ''
   if (!parsedDocument.value) { error.value = '请先上传 Word / 表格资料。'; return }
-  recognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false
+  recognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   recognizing.value = true; feedback.value = 'AI 语义识别中…'; elapsedSeconds.value = 0
-  const startedAt = Date.now()
+  const startedAt = Date.now(); const frontendStartedAt = performance.now(); frontendRecognitionStartedAt = frontendStartedAt
   stopTimer(); recognitionTimer = setInterval(() => { elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000) }, 1000)
   try {
-    recognition.value = await recognizeSemantic(parsedDocument.value)
+    const result = await recognizeSemantic(parsedDocument.value)
+    const apiResponseReceivedAt = performance.now()
+    frontendTiming.value = { frontendApiWaitMs: apiResponseReceivedAt - frontendStartedAt, graphMappingMs: 0, graphLayoutMs: 0, frontendPostResponseMs: 0, userPerceivedTotalMs: 0 }
+    recognition.value = result
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'AI 识别失败，请稍后重试。'
   } finally { recognizing.value = false; stopTimer() }
 }
 
 function highlightEvidence(evidence: Evidence[]) { highlightedCellIds.value = [...new Set(evidence.map((item) => item.cellId))] }
+function recordCanvasRendered(metrics: { graphMappingMs: number; graphLayoutMs: number }) {
+  if (!frontendTiming.value) return
+  const renderedAt = performance.now()
+  const startedAt = frontendRecognitionStartedAt ?? (renderedAt - frontendTiming.value.frontendApiWaitMs)
+  frontendTiming.value = { ...frontendTiming.value, ...metrics, frontendPostResponseMs: renderedAt - startedAt - frontendTiming.value.frontendApiWaitMs, userPerceivedTotalMs: renderedAt - startedAt }
+}
 function clearHighlights() { highlightedCellIds.value = [] }
 async function generateFinalXml() {
   const draft = recognition.value?.faultIsolationDraft
@@ -109,7 +120,7 @@ async function generateFinalXml() {
 }
 function clearWorkspace() {
   stopTimer(); selectedFile.value = null; parsedDocument.value = null; recognition.value = null; selectedGraphItem.value = null
-  highlightedCellIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false
+  highlightedCellIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   if (input.value) input.value.value = ''
 }
 onUnmounted(stopTimer)
@@ -135,14 +146,14 @@ onUnmounted(stopTimer)
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
         <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="recognition?.faultIsolationDraft" class="flow-status" :class="recognition.faultIsolationDraft.status.toLowerCase()">{{ recognition.faultIsolationDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="recognition?.faultIsolationDraft" :draft="recognition.faultIsolationDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
+        <StandardFaultGraphView v-if="recognition?.faultIsolationDraft" :draft="recognition.faultIsolationDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
         <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>正在识别并构建故障关系</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
         <div v-else class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，标准 Fault 流程将在此生成。</p></div>
       </section>
       <FaultInspectorPanel :draft="recognition?.faultIsolationDraft ?? null" :selection="selectedGraphItem" @highlight="highlightEvidence" />
     </section>
-    <TechnicalDetailsPanel :recognition="recognition" @highlight="highlightEvidence" @expanded-change="technicalDetailsExpanded = $event" />
+    <TechnicalDetailsPanel :recognition="recognition" :frontend-timing="frontendTiming" @highlight="highlightEvidence" @expanded-change="technicalDetailsExpanded = $event" />
     <FinalFaultXmlDrawer :open="xmlDrawerOpen" :result="xmlResult" :source-file-name="parsedDocument?.fileName ?? selectedFile?.name ?? null" @close="xmlDrawerOpen = false" />
   </main>
 </template>

@@ -21,4 +21,39 @@ class HttpAiModelClientTests {
 
         assertThat(client.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
     }
+
+    @Test
+    void sendsAlibabaSupportedReasoningEffort() {
+        AiProperties properties = new AiProperties();
+        properties.setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
+        properties.setReasoningEffort("xhigh");
+        HttpAiModelClient alibabaClient = new HttpAiModelClient(properties, objectMapper);
+
+        assertThat(alibabaClient.sendsReasoningEffort()).isTrue();
+        assertThat(alibabaClient.validatedReasoningEffort()).isEqualTo("xhigh");
+    }
+
+    @Test
+    void unwrapsAlibabaMarkdownJsonResponse() throws Exception {
+        AiProperties properties = new AiProperties();
+        properties.setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
+        HttpAiModelClient alibabaClient = new HttpAiModelClient(properties, objectMapper);
+        var response = objectMapper.readTree("""
+                {"output_text":"```json\\n{\\"documentSummary\\":{}}\\n```"}
+                """);
+
+        assertThat(alibabaClient.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
+    }
+
+    @Test
+    void readsAlibabaChatCompletionContent() throws Exception {
+        AiProperties properties = new AiProperties();
+        properties.setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
+        HttpAiModelClient alibabaClient = new HttpAiModelClient(properties, objectMapper);
+        var response = objectMapper.readTree("""
+                {"choices":[{"message":{"content":"{\\"documentSummary\\":{}}"}}]}
+                """);
+
+        assertThat(alibabaClient.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
+    }
 }

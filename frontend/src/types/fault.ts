@@ -178,6 +178,30 @@ export interface RecognitionResponse {
   semanticIssues: SemanticIssueSummary[]
   requestId: string
   debugLogFileName: string | null
+  timing: RecognitionTiming | null
+}
+
+export interface RecognitionTiming {
+  totalBackendMs: number
+  inputPreparationMs: number
+  promptBuildMs: number
+  aiProviderTotalMs: number
+  aiResponseParseMs: number
+  semanticStableIdMs: number
+  semanticValidationMs: number
+  faultDraftBuildMs: number
+  canonicalBuildMs: number
+  responseBuildMs: number
+  localProcessingAfterAiMs: number
+  aiProviderRatio: number
+}
+
+export interface RecognitionFrontendTiming {
+  frontendApiWaitMs: number
+  graphMappingMs: number
+  graphLayoutMs: number
+  frontendPostResponseMs: number
+  userPerceivedTotalMs: number
 }
 
 export interface FaultDraftReviewIssue {

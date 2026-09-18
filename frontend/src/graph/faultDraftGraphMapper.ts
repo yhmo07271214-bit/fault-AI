@@ -59,6 +59,12 @@ export interface FaultDraftGraphSummary {
   cycleEdges: FaultDraftGraphEdge[]
 }
 
+export interface FaultDraftGraphPerformance {
+  graph: FaultDraftGraph
+  graphMappingMs: number
+  graphLayoutMs: number
+}
+
 type BareNode = Omit<FaultDraftGraphNode, 'x' | 'y' | 'level' | 'component'>
 type BareEdge = Omit<FaultDraftGraphEdge, 'backEdge' | 'backRoute'>
 
@@ -86,6 +92,12 @@ export function uniqueFaultDraftReviewIssues(draft: FaultIsolationDraft) {
 
 /** Pure, deterministic projection of FaultIsolationDraft into display-only business components. */
 export function mapFaultDraftToGraph(draft: FaultIsolationDraft): FaultDraftGraph {
+  return mapFaultDraftToGraphWithTiming(draft).graph
+}
+
+/** Uses the same deterministic projection while exposing UI-only timing metrics. */
+export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft): FaultDraftGraphPerformance {
+  const mappingStartedAt = performance.now()
   // Phase A: this registry is global to the complete Draft. A fan-in or a cycle
   // may add another edge, but can never create another Action/Question/End node.
   const nodes = new Map<string, BareNode>()
@@ -115,8 +127,11 @@ export function mapFaultDraftToGraph(draft: FaultIsolationDraft): FaultDraftGrap
     }
   }
 
+  const layoutStartedAt = performance.now()
   const graph = layout(nodes, edges)
-  return { ...graph, reviewIssueCount: uniqueFaultDraftReviewIssues(draft).length }
+  const graphLayoutMs = performance.now() - layoutStartedAt
+  const result = { ...graph, reviewIssueCount: uniqueFaultDraftReviewIssues(draft).length }
+  return { graph: result, graphMappingMs: Math.max(0, performance.now() - mappingStartedAt - graphLayoutMs), graphLayoutMs }
 }
 
 export function summarizeFaultDraftGraph(draft: FaultIsolationDraft, graph = mapFaultDraftToGraph(draft)): FaultDraftGraphSummary {

@@ -8,6 +8,7 @@ import com.faultai.config.AiProperties;
 import com.faultai.dto.document.ParsedDocumentResponse;
 import com.faultai.service.debug.DebugTrace;
 import com.faultai.service.debug.DebugTraceContext;
+import com.faultai.service.debug.RecognitionTimingCollector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,6 +26,7 @@ import org.slf4j.LoggerFactory;
 @Component
 public class HttpAiModelClient implements AiModelClient {
     private static final Logger log = LoggerFactory.getLogger(HttpAiModelClient.class);
+    private static final Set<String> REASONING_EFFORTS = Set.of("none", "minimal", "low", "medium", "high", "xhigh", "max");
     private final AiProperties properties;
     private final ObjectMapper objectMapper;
 
@@ -41,7 +43,9 @@ public class HttpAiModelClient implements AiModelClient {
         try {
             Instant requestTime = Instant.now();
             long startedAtNanos = System.nanoTime();
+            long promptBuildStartedAt = System.nanoTime();
             DebugTrace trace = DebugTraceContext.current();
+            RecognitionTimingCollector timing = DebugTraceContext.timing();
             if (trace != null) {
                 trace.stage(2, "AI_REQUEST_CONFIG");
                 trace.line("AI_MODEL=" + properties.getModel() + "\nAI_BASE_URL_HOST=" + DebugTrace.hostOnly(properties.getBaseUrl())
@@ -51,40 +55,59 @@ public class HttpAiModelClient implements AiModelClient {
             }
             ObjectNode requestBody = objectMapper.createObjectNode();
             requestBody.put("model", properties.getModel());
-            requestBody.put("store", false);
-            if (usesDeepSeekResponsesApi()) {
-                requestBody.putObject("reasoning").put("effort", deepSeekReasoningEffort());
+            if (!usesAlibabaResponsesApi()) requestBody.put("store", false);
+            if (usesAlibabaResponsesApi()) {
+                requestBody.put("reasoning_effort", validatedReasoningEffort());
+            } else if (sendsReasoningEffort()) {
+                requestBody.putObject("reasoning").put("effort", validatedReasoningEffort());
             }
             if (properties.getTemperature() != null) {
                 requestBody.put("temperature", properties.getTemperature());
             }
             log.info("AI invocation request_time={} model={} reasoning_effort={} temperature={} input_mode={} prompt_version={}",
                     requestTime, properties.getModel(), loggedReasoningEffort(), loggedTemperature(), "structured", FaultSemanticPrompt.VERSION);
-            ArrayNode input = requestBody.putArray("input");
-            addMessage(input, "system", systemPrompt);
-            addMessage(input, "user", "以下是本次 Word 的结构化解析 JSON。请只依据它输出 Fault Semantic Draft：\n" + objectMapper.writeValueAsString(document));
-            ObjectNode format = requestBody.putObject("text").putObject("format");
-            format.put("type", "json_schema");
-            format.put("name", "fault_semantic_draft");
-            // DeepSeek's Responses API accepts JSON Schema but does not document the OpenAI-specific strict field.
-            if (!usesDeepSeekResponsesApi()) {
-                format.put("strict", true);
+            String documentPrompt = "以下是本次 Word 的结构化解析 JSON。请只依据它输出 Fault Semantic Draft：\n" + objectMapper.writeValueAsString(document);
+            if (usesAlibabaResponsesApi()) {
+                ArrayNode messages = requestBody.putArray("messages");
+                addChatMessage(messages, "system", systemPrompt);
+                addChatMessage(messages, "user", documentPrompt);
+                ObjectNode responseFormat = requestBody.putObject("response_format");
+                responseFormat.put("type", "json_schema");
+                ObjectNode jsonSchema = responseFormat.putObject("json_schema");
+                jsonSchema.put("name", "fault_semantic_draft");
+                jsonSchema.put("strict", true);
+                jsonSchema.set("schema", FaultSemanticDraftSchema.json(objectMapper));
+            } else {
+                ArrayNode input = requestBody.putArray("input");
+                addMessage(input, "system", systemPrompt);
+                addMessage(input, "user", documentPrompt);
+                ObjectNode format = requestBody.putObject("text").putObject("format");
+                format.put("type", "json_schema");
+                format.put("name", "fault_semantic_draft");
+                // DeepSeek's Responses API accepts JSON Schema but does not document the OpenAI-specific strict field.
+                if (!usesDeepSeekResponsesApi()) {
+                    format.put("strict", true);
+                }
+                format.set("schema", FaultSemanticDraftSchema.json(objectMapper));
             }
-            format.set("schema", FaultSemanticDraftSchema.json(objectMapper));
             if (trace != null) {
                 trace.stage(3, "FINAL_AI_PROMPT_REQUEST_PAYLOAD");
                 trace.line("System Prompt:\n" + systemPrompt);
                 trace.json("JSON Schema / Structured Request Payload", requestBody, objectMapper);
             }
 
-            HttpRequest request = HttpRequest.newBuilder(URI.create(normalizeBaseUrl(properties.getBaseUrl()) + "/responses"))
+            String endpoint = usesAlibabaResponsesApi() ? "/chat/completions" : "/responses";
+            HttpRequest request = HttpRequest.newBuilder(URI.create(normalizeBaseUrl(properties.getBaseUrl()) + endpoint))
                     .timeout(properties.getTimeout())
                     .header("Authorization", "Bearer " + properties.getApiKey())
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody)))
                     .build();
+            if (timing != null) timing.promptBuild(Duration.ofNanos(System.nanoTime() - promptBuildStartedAt).toMillis());
+            if (timing != null) timing.aiCallStart();
             HttpResponse<String> response = HttpClient.newBuilder().connectTimeout(properties.getTimeout()).build()
                     .send(request, HttpResponse.BodyHandlers.ofString());
+            if (timing != null) timing.aiCallEnd();
             if (trace != null) {
                 trace.stage(4, "RAW_AI_PROVIDER_RESPONSE");
                 trace.line(response.body());
@@ -111,15 +134,21 @@ public class HttpAiModelClient implements AiModelClient {
         message.putArray("content").addObject().put("type", "input_text").put("text", text);
     }
 
+    private void addChatMessage(ArrayNode messages, String role, String text) {
+        messages.addObject().put("role", role).put("content", text);
+    }
+
     String extractOutputText(JsonNode response) {
-        if (response.hasNonNull("output_text")) return response.get("output_text").asText();
+        if (response.hasNonNull("output_text")) return normalizeProviderOutput(response.get("output_text").asText());
+        JsonNode chatContent = response.path("choices").path(0).path("message").path("content");
+        if (chatContent.isTextual()) return normalizeProviderOutput(chatContent.asText());
         for (JsonNode output : response.path("output")) {
             if (!"message".equals(output.path("type").asText())) {
                 continue;
             }
             for (JsonNode content : output.path("content")) {
                 if ("output_text".equals(content.path("type").asText()) && content.hasNonNull("text")) {
-                    return content.get("text").asText();
+                    return normalizeProviderOutput(content.get("text").asText());
                 }
             }
         }
@@ -134,16 +163,34 @@ public class HttpAiModelClient implements AiModelClient {
         return properties.getBaseUrl().toLowerCase(Locale.ROOT).contains("deepseek.com");
     }
 
-    private String deepSeekReasoningEffort() {
+    private boolean usesAlibabaResponsesApi() {
+        String baseUrl = properties.getBaseUrl().toLowerCase(Locale.ROOT);
+        return baseUrl.contains("dashscope.aliyuncs.com") || baseUrl.contains(".maas.aliyuncs.com");
+    }
+
+    private String normalizeProviderOutput(String outputText) {
+        if (!usesAlibabaResponsesApi()) return outputText;
+        String trimmed = outputText.trim();
+        if (!trimmed.startsWith("```")) return trimmed;
+        int firstLineEnd = trimmed.indexOf('\n');
+        if (firstLineEnd < 0 || !trimmed.endsWith("```")) return trimmed;
+        return trimmed.substring(firstLineEnd + 1, trimmed.length() - 3).trim();
+    }
+
+    boolean sendsReasoningEffort() {
+        return usesDeepSeekResponsesApi() || usesAlibabaResponsesApi();
+    }
+
+    String validatedReasoningEffort() {
         String effort = properties.getReasoningEffort() == null ? "low" : properties.getReasoningEffort().trim().toLowerCase(Locale.ROOT);
-        if (!Set.of("none", "low", "high", "max").contains(effort)) {
-            throw new AiServiceException("AI_REASONING_EFFORT 仅支持 none、low、high、max。");
+        if (!REASONING_EFFORTS.contains(effort)) {
+            throw new AiServiceException("AI_REASONING_EFFORT 仅支持 none、minimal、low、medium、high、xhigh、max。");
         }
         return effort;
     }
 
     private String loggedReasoningEffort() {
-        return usesDeepSeekResponsesApi() ? deepSeekReasoningEffort() : "not_sent";
+        return sendsReasoningEffort() ? validatedReasoningEffort() : "not_sent";
     }
 
     private String loggedTemperature() {
