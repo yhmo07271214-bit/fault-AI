@@ -8,6 +8,16 @@ import type {
 
 export type FaultDraftGraphNodeKind = 'action' | 'question' | 'end' | 'unresolved-placeholder'
 export type FaultDraftGraphEdgeKind = 'internal' | 'branch'
+export interface FaultVisualAnchor {
+  id: string
+  nodeId: string
+  edgeId?: string
+  role: 'SOURCE' | 'TARGET'
+  side: 'TOP' | 'BOTTOM' | 'LEFT' | 'RIGHT'
+  x: number
+  y: number
+  order?: number
+}
 
 export interface FaultDraftGraphNode {
   id: string
@@ -38,6 +48,18 @@ export interface FaultDraftGraphEdge {
   reviewIssues: FaultDraftReviewIssue[]
   backEdge: boolean
   backRoute: number
+  /** Stable branch metadata for external layout/ports; it is display-only. */
+  branchOrder?: number
+  branchKey?: string
+  sourceStepId?: string
+  /** Visible, display-only anchors. They intentionally differ from hidden ELK ports. */
+  sourceAnchor?: FaultVisualAnchor
+  targetAnchor?: FaultVisualAnchor
+  /** Original ELK section coordinates retained only for layout diagnostics/adaptation. */
+  elkRoutePoints?: Array<{ x: number; y: number }>
+  /** UI-only routing metadata; it is never written back to FaultIsolationDraft. */
+  routePoints?: Array<{ x: number; y: number }>
+  labelPoint?: { x: number; y: number }
 }
 
 export interface FaultDraftGraph {
@@ -118,11 +140,11 @@ export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft): Faul
     const questionId = `Q::${step.id}`
     if (!step.answer) continue
     if (step.answer.type === 'YES_NO') {
-      addBranch(step, questionId, 'YES', 'Yes', step.answer.yesAnswer, nodes, edges, firstComponentByStep)
-      addBranch(step, questionId, 'NO', 'No', step.answer.noAnswer, nodes, edges, firstComponentByStep)
+      addBranch(step, questionId, 'YES', 'Yes', 0, step.answer.yesAnswer, nodes, edges, firstComponentByStep)
+      addBranch(step, questionId, 'NO', 'No', 1, step.answer.noAnswer, nodes, edges, firstComponentByStep)
     } else {
       step.answer.choices.forEach((choice, index) => addBranch(
-        step, questionId, `CHOICE::${index}`, choice.sourceCondition || '选项待确认', choice, nodes, edges, firstComponentByStep,
+        step, questionId, `CHOICE::${index}`, choice.sourceCondition || '选项待确认', index, choice, nodes, edges, firstComponentByStep,
       ))
     }
   }
@@ -191,6 +213,7 @@ function addBranch(
   from: string,
   branchKey: string,
   label: string,
+  branchOrder: number,
   branch: FaultAnswerLinkDraft | null,
   nodes: Map<string, BareNode>,
   edges: BareEdge[],
@@ -214,6 +237,7 @@ function addBranch(
   const reviewIssues = uniqueIssues(branch.reviewIssues)
   edges.push({
     id: `EDGE::BRANCH::${step.id}::${branchKey}`, kind: 'branch', from, to, label, sourceCondition: branch.sourceCondition,
+    branchOrder, branchKey, sourceStepId: step.id,
     sourceRefs: branch.sourceRefs,
     reviewStatus: reviewIssues.length || branch.reviewStatus === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' : 'READY',
     reviewIssues,
@@ -258,6 +282,26 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
   const rows = new Map<number, number[]>()
   components.forEach((_, index) => rows.set(levels.get(index) ?? 0, [...(rows.get(levels.get(index) ?? 0) ?? []), index]))
   rows.forEach((componentIds) => componentIds.sort(componentOrder(components)))
+  // Deterministic barycenter sweeps preserve the initial branch order where possible,
+  // while moving targets near their neighbours to avoid needless X crossings.
+  const componentEdges = bareEdges.map((edge) => ({ from: componentOf.get(edge.from)!, to: componentOf.get(edge.to)! })).filter((edge) => edge.from !== edge.to)
+  const orderedLevelsForCrossing = [...rows.keys()].sort((left, right) => left - right)
+  for (let pass = 0; pass < 3; pass++) {
+    for (let index = 1; index < orderedLevelsForCrossing.length; index++) {
+      const previous = orderedLevelsForCrossing[index - 1]; const level = orderedLevelsForCrossing[index]
+      const previousOrder = new Map((rows.get(previous) ?? []).map((component, order) => [component, order]))
+      const current = rows.get(level) ?? []
+      current.sort((left, right) => neighbourAverage(componentEdges.filter((edge) => (levels.get(edge.from) === previous && edge.to === left)).map((edge) => previousOrder.get(edge.from)))
+        - neighbourAverage(componentEdges.filter((edge) => (levels.get(edge.from) === previous && edge.to === right)).map((edge) => previousOrder.get(edge.from))))
+    }
+    for (let index = orderedLevelsForCrossing.length - 2; index >= 0; index--) {
+      const next = orderedLevelsForCrossing[index + 1]; const level = orderedLevelsForCrossing[index]
+      const nextOrder = new Map((rows.get(next) ?? []).map((component, order) => [component, order]))
+      const current = rows.get(level) ?? []
+      current.sort((left, right) => neighbourAverage(componentEdges.filter((edge) => (levels.get(edge.to) === next && edge.from === left)).map((edge) => nextOrder.get(edge.to)))
+        - neighbourAverage(componentEdges.filter((edge) => (levels.get(edge.to) === next && edge.from === right)).map((edge) => nextOrder.get(edge.to))))
+    }
+  }
   // Internal Action → Action / Question links stay visually close. A branch into
   // another Step receives a larger vertical gap so the Step grouping reads
   // naturally without introducing a business-level Step container.
@@ -298,6 +342,10 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
 
 function componentOrder(components: string[][]) {
   return (left: number, right: number) => componentKey(components[left]).localeCompare(componentKey(components[right]))
+}
+function neighbourAverage(values: Array<number | undefined>) {
+  const ordered = values.filter((value): value is number => value !== undefined)
+  return ordered.length ? ordered.reduce((sum, value) => sum + value, 0) / ordered.length : Number.POSITIVE_INFINITY
 }
 function componentKey(members: string[]) { return [...members].sort().join('\u0000') }
 function stronglyConnectedComponents(ids: string[], successors: Map<string, string[]>) {
