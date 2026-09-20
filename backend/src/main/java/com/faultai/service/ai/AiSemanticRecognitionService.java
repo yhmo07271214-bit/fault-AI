@@ -86,7 +86,7 @@ public class AiSemanticRecognitionService {
             draft = withTopologyIssues(draft, validation.topologyIssues());
             trace.stage(9, "SEMANTIC_GATE_DECISION");
             trace.json("Semantic Issue Summaries", validation.issueSummaries(), objectMapper);
-            String requestedMode = properties.getInputMode() == null ? "structured" : properties.getInputMode().trim().toLowerCase();
+            String requestedMode = properties.getText().getInputMode() == null ? "structured" : properties.getText().getInputMode().trim().toLowerCase();
             String note = "hybrid".equals(requestedMode)
                     ? "当前客户端未启用原始 Word 文件传输，已回退为 structured。"
                     : "结构化解析 JSON 作为主输入。";

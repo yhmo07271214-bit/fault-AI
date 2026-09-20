@@ -119,7 +119,7 @@ class SemanticDraftValidatorTests {
         String rawDraft = objectMapper.writeValueAsString(draft);
         AiModelClient modelClient = (systemPrompt, document) -> rawDraft;
         AiProperties properties = new AiProperties();
-        properties.setInputMode("structured");
+        properties.getText().setInputMode("structured");
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, properties,
                 new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
 

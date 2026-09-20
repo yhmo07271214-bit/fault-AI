@@ -20,49 +20,49 @@ class HttpAiModelClientTests {
                 ]}
                 """);
 
-        assertThat(client.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
+        assertThat(client.extractOutputText(response, new AiProperties().getText())).isEqualTo("{\"documentSummary\":{}}");
     }
 
     @Test
     void sendsAlibabaSupportedReasoningEffort() {
         AiProperties properties = new AiProperties();
-        properties.setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
-        properties.setReasoningEffort("xhigh");
+        properties.getText().setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
+        properties.getText().setReasoningEffort("xhigh");
         HttpAiModelClient alibabaClient = new HttpAiModelClient(properties, objectMapper);
 
-        assertThat(alibabaClient.sendsReasoningEffort()).isTrue();
-        assertThat(alibabaClient.validatedReasoningEffort()).isEqualTo("xhigh");
+        assertThat(alibabaClient.sendsReasoningEffort(properties.getText())).isTrue();
+        assertThat(alibabaClient.validatedReasoningEffort(properties.getText())).isEqualTo("xhigh");
     }
 
     @Test
     void unwrapsAlibabaMarkdownJsonResponse() throws Exception {
         AiProperties properties = new AiProperties();
-        properties.setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
+        properties.getText().setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
         HttpAiModelClient alibabaClient = new HttpAiModelClient(properties, objectMapper);
         var response = objectMapper.readTree("""
                 {"output_text":"```json\\n{\\"documentSummary\\":{}}\\n```"}
                 """);
 
-        assertThat(alibabaClient.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
+        assertThat(alibabaClient.extractOutputText(response, properties.getText())).isEqualTo("{\"documentSummary\":{}}");
     }
 
     @Test
     void readsAlibabaChatCompletionContent() throws Exception {
         AiProperties properties = new AiProperties();
-        properties.setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
+        properties.getText().setBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1");
         HttpAiModelClient alibabaClient = new HttpAiModelClient(properties, objectMapper);
         var response = objectMapper.readTree("""
                 {"choices":[{"message":{"content":"{\\"documentSummary\\":{}}"}}]}
                 """);
 
-        assertThat(alibabaClient.extractOutputText(response)).isEqualTo("{\"documentSummary\":{}}");
+        assertThat(alibabaClient.extractOutputText(response, properties.getText())).isEqualTo("{\"documentSummary\":{}}");
     }
 
     @Test
     void rejectsKnownTextOnlyDeepSeekModelBeforeSendingImage() {
         AiProperties properties = new AiProperties();
-        properties.setBaseUrl("https://api.deepseek.com");
-        properties.setModel("deepseek-v4-pro");
+        properties.getVision().setBaseUrl("https://api.deepseek.com");
+        properties.getVision().setModel("deepseek-v4-pro");
         HttpAiModelClient deepSeekClient = new HttpAiModelClient(properties, objectMapper);
 
         assertThatThrownBy(() -> deepSeekClient.recognizeImage("prompt", new byte[] {1}, "image/png", "sample.png"))

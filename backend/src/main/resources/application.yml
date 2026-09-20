@@ -11,11 +11,19 @@ server:
   error:
     include-message: never
 ai:
-  base-url: ${AI_BASE_URL:https://api.openai.com/v1}
-  api-key: ${AI_API_KEY:${OPENAI_API_KEY:}}
-  model: ${AI_MODEL:gpt-5-mini}
-  timeout: ${AI_TIMEOUT:PT90S}
-  input-mode: ${AI_INPUT_MODE:structured}
-  reasoning-effort: ${AI_REASONING_EFFORT:low}
-  temperature: ${AI_TEMPERATURE:}
-  image-input-supported: ${AI_IMAGE_INPUT_SUPPORTED:true}
+  text:
+    base-url: ${AI_TEXT_BASE_URL:${AI_BASE_URL:https://api.openai.com/v1}}
+    api-key: ${AI_TEXT_API_KEY:${AI_API_KEY:${OPENAI_API_KEY:}}}
+    model: ${AI_TEXT_MODEL:${AI_MODEL:gpt-5-mini}}
+    timeout: ${AI_TEXT_TIMEOUT:${AI_TIMEOUT:PT90S}}
+    input-mode: ${AI_TEXT_INPUT_MODE:${AI_INPUT_MODE:structured}}
+    reasoning-effort: ${AI_TEXT_REASONING_EFFORT:${AI_REASONING_EFFORT:low}}
+    temperature: ${AI_TEXT_TEMPERATURE:${AI_TEMPERATURE:}}
+  vision:
+    base-url: ${AI_VISION_BASE_URL:${AI_BASE_URL:https://api.openai.com/v1}}
+    api-key: ${AI_VISION_API_KEY:${AI_API_KEY:${OPENAI_API_KEY:}}}
+    model: ${AI_VISION_MODEL:${AI_MODEL:gpt-5-mini}}
+    timeout: ${AI_VISION_TIMEOUT:${AI_TIMEOUT:PT90S}}
+    reasoning-effort: ${AI_VISION_REASONING_EFFORT:${AI_REASONING_EFFORT:low}}
+    temperature: ${AI_VISION_TEMPERATURE:${AI_TEMPERATURE:}}
+    image-input-supported: ${AI_VISION_IMAGE_INPUT_SUPPORTED:${AI_IMAGE_INPUT_SUPPORTED:true}}
