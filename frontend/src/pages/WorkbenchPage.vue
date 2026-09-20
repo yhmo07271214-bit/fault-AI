@@ -10,6 +10,7 @@ import { parseWord } from '../api/documents'
 import { recognizeImage, recognizeSemantic } from '../api/ai'
 import { compileFaultXml } from '../api/faultXml'
 import { useFaultEditorSession } from '../editor/useFaultEditorSession'
+import { applyFaultNodeEdit, type FaultNodeEditCommand } from '../editor/faultDraftNodeResolver'
 import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionFrontendTiming, RecognitionResponse, VisionRecognitionResponse, VisionSourceRegion } from '../types/fault'
 import type { FaultGraphSelection } from '../components/workbench/faultSelection'
 
@@ -38,6 +39,8 @@ const feedback = ref('')
 const error = ref('')
 const elapsedSeconds = ref(0)
 const editorSession = useFaultEditorSession()
+const pendingPropertyEdit = ref(false)
+const selectionRevision = ref(0)
 let recognitionTimer: ReturnType<typeof setInterval> | undefined
 let frontendRecognitionStartedAt: number | null = null
 
@@ -152,9 +155,28 @@ function clearWorkspace() {
   if (input.value) input.value.value = ''
 }
 function resetEditorDraft() {
+  if (!confirmDiscardPendingPropertyEdit()) return
   if (!editorSession.dirty.value) return
   if (window.confirm('当前人工修改将被清除，是否恢复为 AI 识别结果？')) editorSession.resetToOriginal()
 }
+function confirmDiscardPendingPropertyEdit() {
+  return !pendingPropertyEdit.value || window.confirm('当前属性修改尚未应用，是否放弃？')
+}
+function sameSelection(left: FaultGraphSelection | null, right: FaultGraphSelection | null) {
+  if (!left || !right) return left === right
+  return left.type === right.type && left.value.id === right.value.id
+}
+function onGraphSelection(next: FaultGraphSelection | null) {
+  if (!sameSelection(selectedGraphItem.value, next) && !confirmDiscardPendingPropertyEdit()) { selectionRevision.value += 1; return }
+  selectedGraphItem.value = next
+}
+function applyNodeEdit(command: FaultNodeEditCommand) {
+  const labels = { action: '修改 Action', question: '修改 Question', end: '修改 End' } as const
+  editorSession.applyDraftChange(labels[command.kind], (draft) => { applyFaultNodeEdit(draft, command) })
+}
+function requestExitEdit() { if (confirmDiscardPendingPropertyEdit()) editorSession.exitEdit() }
+function requestUndo() { if (confirmDiscardPendingPropertyEdit()) editorSession.undo() }
+function requestRedo() { if (confirmDiscardPendingPropertyEdit()) editorSession.redo() }
 onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUrl.value) })
 </script>
 
@@ -178,13 +200,13 @@ onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUr
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" :image-url="imageUrl" :highlighted-regions="highlightedRegions" :focus-region="focusRegion" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
         <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="activeFaultDraft" class="flow-status" :class="activeFaultDraft.status.toLowerCase()">{{ activeFaultDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :session-key="editorSession.sessionKey.value" :editing="editorSession.isEditing.value" :dirty="editorSession.dirty.value" :can-undo="editorSession.canUndo.value" :can-redo="editorSession.canRedo.value" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @enter-edit="editorSession.enterEdit" @exit-edit="editorSession.exitEdit" @undo="editorSession.undo" @redo="editorSession.redo" @reset-draft="resetEditorDraft" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
+        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :selection="selectedGraphItem" :selection-revision="selectionRevision" :session-key="editorSession.sessionKey.value" :editing="editorSession.isEditing.value" :dirty="editorSession.dirty.value" :can-undo="editorSession.canUndo.value" :can-redo="editorSession.canRedo.value" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="onGraphSelection" @canvas-rendered="recordCanvasRendered" @enter-edit="editorSession.enterEdit" @exit-edit="requestExitEdit" @undo="requestUndo" @redo="requestRedo" @reset-draft="resetEditorDraft" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
         <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图并构建标准流程' : '正在识别并构建故障关系' }}</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
         <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">!</span><p>图片 Vision 语义未能生成标准 Fault 流程图。</p></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
         <div v-else class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，标准 Fault 流程将在此生成。</p></div>
       </section>
-      <FaultInspectorPanel :draft="activeFaultDraft" :selection="selectedGraphItem" @highlight="highlightEvidence" />
+      <FaultInspectorPanel :draft="activeFaultDraft" :original-draft="editorSession.originalDraft.value" :selection="selectedGraphItem" :editing="editorSession.isEditing.value" @highlight="highlightEvidence" @apply-node-edit="applyNodeEdit" @pending-change="pendingPropertyEdit = $event" />
     </section>
     <TechnicalDetailsPanel :recognition="recognition" :vision-recognition="visionRecognition" :frontend-timing="frontendTiming" @highlight="highlightEvidence" @highlight-regions="highlightRegions" @expanded-change="technicalDetailsExpanded = $event" />
     <FinalFaultXmlDrawer :open="xmlDrawerOpen" :result="xmlResult" :source-file-name="parsedDocument?.fileName ?? selectedFile?.name ?? null" @close="xmlDrawerOpen = false" />

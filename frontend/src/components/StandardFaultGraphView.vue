@@ -16,7 +16,7 @@ const MIN_ZOOM = .35
 const MAX_ZOOM = 1.8
 const FIT_PADDING = 48
 const DISPLAY_BOUNDS_PADDING = 64
-const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; selection?: FaultGraphSelection | null; selectionRevision?: number; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { selection: null, selectionRevision: 0, sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
 const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; enterEdit: []; exitEdit: []; undo: []; redo: []; resetDraft: []; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
 const graphPerformance = ref({ graphMappingMs: 0, graphLayoutMs: 0 })
 const graph = ref<FaultDraftGraph>(mapFaultDraftToGraphWithTiming(props.draft).graph)
@@ -196,6 +196,7 @@ function reconcileGraphState() {
 }
 let activeSessionKey: number | undefined
 let sessionInitialDraft: FaultIsolationDraft | undefined
+watch([() => props.selection, () => props.selectionRevision], () => { selected.value = props.selection }, { immediate: true })
 watch(() => props.sessionKey, (sessionKey) => {
   activeSessionKey = sessionKey
   sessionInitialDraft = props.draft
