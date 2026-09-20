@@ -4,7 +4,8 @@ import type { VisionSourceRegion } from '../../types/fault'
 
 const props = defineProps<{ imageUrl: string | null; highlightRegions: VisionSourceRegion[]; focusRegion: VisionSourceRegion | null }>()
 const scale = ref(1); const offset = ref({ x: 0, y: 0 }); const dragging = ref(false); const dragStart = ref({ x: 0, y: 0 })
-const imageStyle = computed(() => ({ transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${scale.value})` }))
+// The stage is anchored at the viewport centre; move it back by half of its own size before applying pan/zoom.
+const imageStyle = computed(() => ({ transform: `translate(calc(-50% + ${offset.value.x}px), calc(-50% + ${offset.value.y}px)) scale(${scale.value})` }))
 function fit() { scale.value = 1; offset.value = { x: 0, y: 0 } }
 function actualSize() { scale.value = 1; offset.value = { x: 0, y: 0 } }
 function zoom(delta: number) { scale.value = Math.min(4, Math.max(.25, +(scale.value + delta).toFixed(2))) }

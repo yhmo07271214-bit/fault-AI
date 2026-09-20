@@ -124,7 +124,7 @@ function recordCanvasRendered(metrics: { graphMappingMs: number; graphLayoutMs: 
 }
 function clearHighlights() { highlightedCellIds.value = []; highlightedRegionIds.value = [] }
 async function generateFinalXml() {
-  const draft = recognition.value?.faultIsolationDraft
+  const draft = activeFaultDraft.value
   if (!draft || xmlGenerating.value) return
   error.value = ''; xmlGenerating.value = true
   try {
@@ -163,7 +163,7 @@ onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUr
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" :image-url="imageUrl" :highlighted-regions="highlightedRegions" :focus-region="focusRegion" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
         <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="activeFaultDraft" class="flow-status" :class="activeFaultDraft.status.toLowerCase()">{{ activeFaultDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" :xml-enabled="sourceMode === 'word'" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
+        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
         <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图并构建标准流程' : '正在识别并构建故障关系' }}</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
         <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">!</span><p>图片 Vision 语义未能生成标准 Fault 流程图。</p></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
