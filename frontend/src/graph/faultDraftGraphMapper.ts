@@ -5,6 +5,7 @@ import type {
   FaultIsolationDraft,
   IsolationStepDraft,
 } from '../types/fault'
+import type { FaultEditorIdentityState } from '../editor/faultEditorIdentity'
 
 export type FaultDraftGraphNodeKind = 'action' | 'question' | 'end' | 'unresolved-placeholder'
 export type FaultDraftGraphEdgeKind = 'internal' | 'branch'
@@ -30,6 +31,10 @@ export interface FaultDraftGraphNode {
   reviewIssues: FaultDraftReviewIssue[]
   sourceType?: string
   candidateStepIds?: string[]
+  actionEditorId?: string
+  actionIndex?: number
+  questionEditorId?: string
+  endId?: string
   x: number
   y: number
   level: number
@@ -113,12 +118,12 @@ export function uniqueFaultDraftReviewIssues(draft: FaultIsolationDraft) {
 }
 
 /** Pure, deterministic projection of FaultIsolationDraft into display-only business components. */
-export function mapFaultDraftToGraph(draft: FaultIsolationDraft): FaultDraftGraph {
-  return mapFaultDraftToGraphWithTiming(draft).graph
+export function mapFaultDraftToGraph(draft: FaultIsolationDraft, identities?: FaultEditorIdentityState): FaultDraftGraph {
+  return mapFaultDraftToGraphWithTiming(draft, identities).graph
 }
 
 /** Uses the same deterministic projection while exposing UI-only timing metrics. */
-export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft): FaultDraftGraphPerformance {
+export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft, identities?: FaultEditorIdentityState): FaultDraftGraphPerformance {
   const mappingStartedAt = performance.now()
   // Phase A: this registry is global to the complete Draft. A fan-in or a cycle
   // may add another edge, but can never create another Action/Question/End node.
@@ -126,19 +131,19 @@ export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft): Faul
   const edges: BareEdge[] = []
   const firstComponentByStep = new Map<string, string>()
 
-  for (const step of draft.isolationSteps) ensureStepComponents(step, nodes, edges, firstComponentByStep)
+  for (const step of draft.isolationSteps) ensureStepComponents(step, nodes, edges, firstComponentByStep, identities)
   for (const end of draft.procedureEnds) {
     const id = `END::${end.id}`
     if (!nodes.has(id)) nodes.set(id, {
-      id, kind: 'end', title: 'End', detail: end.actions.map((action) => action.text).join('\n') || end.heading,
-      belongToStepId: null, sourceRefs: end.sourceRefs, reviewStatus: 'READY', reviewIssues: [],
+      id, kind: 'end', title: 'End', detail: end.actions.map((action) => action.text).join('\n') || end.heading || '未填写 End',
+      belongToStepId: null, sourceRefs: end.sourceRefs, reviewStatus: 'READY', reviewIssues: [], endId: end.id,
     })
   }
 
   // Phase B: all reference edges are built only after the registry is complete.
   for (const step of draft.isolationSteps) {
-    const questionId = `Q::${step.id}`
-    if (!step.answer) continue
+    const questionId = step.question ? `Q::${identities?.stepQuestionIds[step.id] ?? step.id}` : null
+    if (!step.answer || !questionId) continue
     if (step.answer.type === 'YES_NO') {
       addBranch(step, questionId, 'YES', 'Yes', 0, step.answer.yesAnswer, nodes, edges, firstComponentByStep)
       addBranch(step, questionId, 'NO', 'No', 1, step.answer.noAnswer, nodes, edges, firstComponentByStep)
@@ -174,31 +179,36 @@ function ensureStepComponents(
   nodes: Map<string, BareNode>,
   edges: BareEdge[],
   firstComponentByStep: Map<string, string>,
+  identities?: FaultEditorIdentityState,
 ) {
   const nodeIssues = uniqueIssues(step.reviewIssues.filter((issue) => STEP_REVIEW_CODES.has(issue.code)))
   const nodeReviewStatus = nodeIssues.length ? 'REVIEW_REQUIRED' : 'READY'
   const actionIds = step.actions.map((action, index) => {
-    const id = `ACT::${step.id}::${index}`
+    const actionEditorId = identities?.stepActionIds[step.id]?.[index] ?? `${step.id}::${index}`
+    const id = `ACT::${actionEditorId}`
     if (!nodes.has(id)) nodes.set(id, {
       id, kind: 'action', title: 'Action', detail: action.text, belongToStepId: step.id,
-      sourceRefs: action.sourceRefs, reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues,
+      sourceRefs: action.sourceRefs, reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, actionEditorId, actionIndex: index,
     })
     return id
   })
-  const questionId = `Q::${step.id}`
   const question = step.question
-  if (!nodes.has(questionId)) nodes.set(questionId, {
-    id: questionId, kind: 'question', title: 'Question', detail: question?.text ?? '⚠ 判断内容待确认',
-    belongToStepId: step.id, sourceRefs: question?.sourceRefs ?? step.sourceRefs,
-    reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, sourceType: question?.sourceType ?? 'MISSING',
+  const questionEditorId = identities?.stepQuestionIds[step.id] ?? step.id
+  const questionId = question ? `Q::${questionEditorId}` : null
+  if (question && questionId && !nodes.has(questionId)) nodes.set(questionId, {
+    id: questionId, kind: 'question', title: 'Question', detail: question.text ?? '未填写问题',
+    belongToStepId: step.id, sourceRefs: question.sourceRefs,
+    reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, sourceType: question.sourceType, questionEditorId,
   })
 
   // A reference to a Step always resolves through this single, stable component.
-  firstComponentByStep.set(step.id, actionIds[0] ?? questionId)
+  // An IsolationStep is a DTO container, never a visible graph component.
+  // Empty internal steps are cleaned by the editor or reported by validation.
+  if (actionIds[0] ?? questionId) firstComponentByStep.set(step.id, actionIds[0] ?? questionId!)
   for (let index = 0; index + 1 < actionIds.length; index++) {
     edges.push(internalEdge(step, index, index + 1, actionIds[index], actionIds[index + 1]))
   }
-  if (actionIds.length) edges.push(internalEdge(step, actionIds.length - 1, 'QUESTION', actionIds[actionIds.length - 1], questionId))
+  if (actionIds.length && questionId) edges.push(internalEdge(step, actionIds.length - 1, 'QUESTION', actionIds[actionIds.length - 1], questionId))
 }
 
 function internalEdge(step: IsolationStepDraft, fromIndex: number, toIndex: number | 'QUESTION', from: string, to: string): BareEdge {
@@ -320,7 +330,11 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
   for (const [level, componentIds] of [...rows.entries()].sort(([a], [b]) => a - b)) {
     let column = 0
     componentIds.forEach((component) => {
-      [...components[component]].sort().forEach((id, memberIndex) => {
+      [...components[component]].sort((left, right) => {
+        const leftNode = nodes.get(left)!; const rightNode = nodes.get(right)!
+        if (leftNode.belongToStepId && leftNode.belongToStepId === rightNode.belongToStepId && leftNode.kind === 'action' && rightNode.kind === 'action') return (leftNode.actionIndex ?? 0) - (rightNode.actionIndex ?? 0)
+        return left.localeCompare(right)
+      }).forEach((id, memberIndex) => {
         const node = nodes.get(id)!
         positioned.push({ ...node, component, level, x: 145 + (column + memberIndex) * 244, y: levelY.get(level)! })
       })

@@ -83,7 +83,8 @@ function createBlocks(nodes: FaultDraftGraphNode[]): Block[] {
     blocks.push(singleNodeBlock(node))
   })
   for (const [stepId, stepNodes] of [...steps.entries()].sort(([left], [right]) => left.localeCompare(right))) {
-    const actions = stepNodes.filter((node) => node.kind === 'action').sort((left, right) => left.id.localeCompare(right.id))
+    // Editor IDs stay stable through insertion/deletion; visual step order follows the business array.
+    const actions = stepNodes.filter((node) => node.kind === 'action').sort((left, right) => (left.actionIndex ?? 0) - (right.actionIndex ?? 0))
     const question = stepNodes.find((node) => node.kind === 'question')
     const sequence = question ? [...actions, question] : actions
     const width = Math.max(...sequence.map((node) => faultNodeGeometry(node.kind).width)) + BLOCK_PADDING_X * 2

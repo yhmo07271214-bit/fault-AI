@@ -7,6 +7,10 @@ import { branchLabelPoint, manualVisualRoute } from '../graph/faultGraphVisualRo
 import { aggregateReviewTasks, type ReviewTask } from '../review/reviewTaskAggregator'
 import type { Evidence, FaultIsolationDraft, FaultXmlGenerationStatus } from '../types/fault'
 import type { FaultGraphSelection } from './workbench/faultSelection'
+import type { FaultEditorIdentityState, FaultEditorPlacementState } from '../editor/faultEditorIdentity'
+import type { EditorValidationResult } from '../editor/faultEditorValidation'
+import type { FaultComponentDrop, FaultComponentKind } from '../editor/faultEditorStructure'
+import FaultComponentPalette from './workbench/FaultComponentPalette.vue'
 
 type Viewport = { x: number; y: number; zoom: number }
 type DragState = { pointerId: number; startX: number; startY: number; originX: number; originY: number; nodeId?: string } | null
@@ -16,10 +20,10 @@ const MIN_ZOOM = .35
 const MAX_ZOOM = 1.8
 const FIT_PADDING = 48
 const DISPLAY_BOUNDS_PADDING = 64
-const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; selection?: FaultGraphSelection | null; selectionRevision?: number; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { selection: null, selectionRevision: 0, sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; enterEdit: []; exitEdit: []; undo: []; redo: []; resetDraft: []; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; identities?: FaultEditorIdentityState; placements?: FaultEditorPlacementState; editorValidation?: EditorValidationResult; selection?: FaultGraphSelection | null; selectionRevision?: number; autoSelectNodeId?: string | null; autoSelectRevision?: number; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { identities: undefined, placements: undefined, editorValidation: undefined, selection: null, selectionRevision: 0, autoSelectNodeId: null, autoSelectRevision: 0, sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; componentDrop: [drop: FaultComponentDrop]; enterEdit: []; exitEdit: []; undo: []; redo: []; resetDraft: []; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
 const graphPerformance = ref({ graphMappingMs: 0, graphLayoutMs: 0 })
-const graph = ref<FaultDraftGraph>(mapFaultDraftToGraphWithTiming(props.draft).graph)
+const graph = ref<FaultDraftGraph>(mapFaultDraftToGraphWithTiming(props.draft, props.identities).graph)
 const layoutLoading = ref(false)
 let layoutToken = 0
 const reviewTasks = computed(() => aggregateReviewTasks(props.draft))
@@ -40,8 +44,8 @@ const displayEdges = computed(() => graph.value.edges.map((edge) => {
 const displayEdgesById = computed(() => new Map(displayEdges.value.map((edge) => [edge.id, edge])))
 const zoomPercent = computed(() => `${Math.round(viewport.value.zoom * 100)}%`)
 const activeReviewLabel = computed(() => activeReviewIndex.value >= 0 ? `${activeReviewIndex.value + 1} / ${reviewTasks.value.length}` : `0 / ${reviewTasks.value.length}`)
-const canGenerateXml = computed(() => props.draft.status === 'READY' && reviewTasks.value.length === 0)
-const xmlButtonTitle = computed(() => canGenerateXml.value ? '确认标准 Fault 流程图无误后生成最终 XML。' : `当前仍有 ${reviewTasks.value.length} 项待复核，请先完成流程确认。`)
+const canGenerateXml = computed(() => props.draft.status === 'READY' && reviewTasks.value.length === 0 && (props.editorValidation?.validForXml ?? true))
+const xmlButtonTitle = computed(() => canGenerateXml.value ? '确认标准 Fault 流程图无误后生成最终 XML。' : props.editorValidation && !props.editorValidation.validForXml ? '当前流程存在未完成结构，请完善后再生成 XML。' : `当前仍有 ${reviewTasks.value.length} 项待复核，请先完成流程确认。`)
 const displayBounds = computed<GraphBounds>(() => {
   const points: Array<{ x: number; y: number }> = []
   displayNodes.value.forEach((node) => {
@@ -65,10 +69,11 @@ const displayBounds = computed<GraphBounds>(() => {
 
 async function loadGraph(shouldFit: boolean) {
   const token = ++layoutToken
-  const measured = mapFaultDraftToGraphWithTiming(props.draft)
+  const measured = mapFaultDraftToGraphWithTiming(props.draft, props.identities)
   // Render the deterministic legacy graph immediately; ELK replaces it when its
   // asynchronous port-aware layout is ready. Cycles deliberately keep this fallback.
   graph.value = measured.graph
+  autoSelectCreatedNode()
   reconcileGraphState()
   graphPerformance.value = { graphMappingMs: measured.graphMappingMs, graphLayoutMs: measured.graphLayoutMs }
   layoutLoading.value = true
@@ -76,6 +81,7 @@ async function loadGraph(shouldFit: boolean) {
     const laidOut = await layoutFaultGraphWithElk(measured.graph)
     if (token !== layoutToken) return
     graph.value = laidOut.graph
+    autoSelectCreatedNode()
     reconcileGraphState()
     graphPerformance.value = { graphMappingMs: measured.graphMappingMs, graphLayoutMs: laidOut.graphLayoutMs }
   } catch {
@@ -92,6 +98,10 @@ async function loadGraph(shouldFit: boolean) {
 
 function clampZoom(zoom: number) { return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) }
 function selectNode(node: FaultDraftGraphNode) { selected.value = { type: 'node', value: node }; emit('highlight', node.sourceRefs); emit('selectionChange', selected.value) }
+function autoSelectCreatedNode() {
+  const node = props.autoSelectNodeId ? graph.value.nodes.find((item) => item.id === props.autoSelectNodeId) : undefined
+  if (node) selectNode(node)
+}
 function selectEdge(edge: FaultDraftGraphEdge) { selected.value = { type: 'edge', value: edge }; emit('highlight', edge.sourceRefs); emit('selectionChange', selected.value) }
 function hasLayoutOverride(edge: FaultDraftGraphEdge) { return Boolean(layoutOverrides.value[edge.from] || layoutOverrides.value[edge.to]) }
 function path(edge: FaultDraftGraphEdge) {
@@ -154,6 +164,22 @@ function movePointer(event: PointerEvent) {
   viewport.value = { ...viewport.value, x: current.originX + deltaX, y: current.originY + deltaY }
 }
 function stopPointer(event: PointerEvent) { if (dragState.value?.pointerId === event.pointerId) dragState.value = null }
+function onComponentDrop(event: DragEvent) {
+  const kind = event.dataTransfer?.getData('application/x-fault-component') as FaultComponentKind
+  const element = viewportElement.value; if (!props.editing || !element || !['action', 'question', 'end'].includes(kind)) return
+  event.preventDefault(); const rect = element.getBoundingClientRect()
+  const point = { x: (event.clientX - rect.left - viewport.value.x) / viewport.value.zoom, y: (event.clientY - rect.top - viewport.value.y) / viewport.value.zoom }
+  const hit = [...displayNodes.value].reverse().find((node) => {
+    const geometry = faultNodeGeometry(node.kind); return point.x >= node.x - geometry.width / 2 && point.x <= node.x + geometry.width / 2 && point.y >= node.y - geometry.height / 2 && point.y <= node.y + geometry.height / 2
+  })
+  const drop: FaultComponentDrop = { kind, point }
+  if (kind !== 'end' && hit?.belongToStepId) {
+    drop.stepId = hit.belongToStepId
+    if (kind === 'action' && hit.kind === 'action') { drop.actionIndex = hit.actionIndex; drop.insertAfter = point.y >= hit.y }
+  }
+  emit('componentDrop', drop)
+}
+function allowComponentDrop(event: DragEvent) { if (props.editing && event.dataTransfer?.types.includes('application/x-fault-component')) event.preventDefault() }
 function reviewSelection(task: ReviewTask): FaultGraphSelection | null {
   if (task.targetType === 'BRANCH') {
     const key = task.targetBranchKey === '0' ? 'YES' : task.targetBranchKey === '1' ? 'NO' : `CHOICE::${task.targetBranchKey}`
@@ -197,6 +223,11 @@ function reconcileGraphState() {
 let activeSessionKey: number | undefined
 let sessionInitialDraft: FaultIsolationDraft | undefined
 watch([() => props.selection, () => props.selectionRevision], () => { selected.value = props.selection }, { immediate: true })
+watch(() => props.placements?.initialNodePositions, (positions) => {
+  if (!positions) return
+  layoutOverrides.value = { ...positions, ...layoutOverrides.value }
+}, { immediate: true })
+watch([() => props.autoSelectNodeId, () => props.autoSelectRevision], autoSelectCreatedNode)
 watch(() => props.sessionKey, (sessionKey) => {
   activeSessionKey = sessionKey
   sessionInitialDraft = props.draft
@@ -217,7 +248,8 @@ onMounted(() => nextTick(fitView))
       <div class="fault-view-actions" aria-label="画布视图工具"><button type="button" @click="fitView">适应画布</button><button type="button" @click="actualSize">实际大小</button><button type="button" aria-label="缩小" @click="adjustZoom(-.1)">−</button><output>{{ zoomPercent }}</output><button type="button" aria-label="放大" @click="adjustZoom(.1)">+</button><button type="button" @click="autoLayout">自动布局</button><button type="button" @click="toggleEditing">{{ editing ? '完成编辑' : '编辑流程' }}</button><template v-if="editing"><span v-if="dirty" class="editor-dirty-status">已人工修改</span><button type="button" :disabled="!canUndo" @click="emit('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="emit('redo')">重做</button><button type="button" :disabled="!dirty" @click="emit('resetDraft')">恢复识别结果</button></template><template v-if="xmlEnabled"><span v-if="xmlStatus === 'GENERATED'" class="xml-ready-status">✓ XML 已生成</span><span v-else-if="xmlStatus === 'STALE'" class="editor-dirty-status">XML 待重新生成</span><button class="xml-output-action" :class="{ generated: xmlStatus === 'GENERATED' }" type="button" :disabled="xmlGenerating || (xmlStatus !== 'GENERATED' && !canGenerateXml)" :title="xmlGenerating ? '正在生成最终 XML…' : xmlButtonTitle" @click="xmlStatus === 'GENERATED' ? emit('viewXml') : emit('generateXml')">{{ xmlGenerating ? '生成中…' : xmlStatus === 'GENERATED' ? '查看最终 XML' : '生成最终 XML' }}</button></template></div>
       <div v-if="reviewTasks.length" class="review-navigation"><button type="button" class="review-trigger" @click="reviewListOpen = !reviewListOpen">待复核 {{ reviewTasks.length }}</button><button type="button" aria-label="上一项复核任务" @click="navigateReview(-1)">‹</button><span>{{ activeReviewLabel }}</span><button type="button" aria-label="下一项复核任务" @click="navigateReview(1)">›</button><div v-if="reviewListOpen" class="review-popover"><strong>待复核任务</strong><button v-for="(task, index) in reviewTasks" :key="task.id" type="button" :class="{ active: activeReviewIndex === index }" @click="selectReview(index)"><b>{{ index + 1 }}. {{ task.targetType === 'BRANCH' ? '分支' : '步骤' }}</b><span>{{ task.summary }}</span></button></div></div>
     </div>
-    <div ref="viewportElement" class="fault-graph-wrap fault-canvas" @wheel="onWheel" @pointerdown="startPan" @pointermove="movePointer" @pointerup="stopPointer" @pointercancel="stopPointer">
+    <FaultComponentPalette v-if="editing" />
+    <div ref="viewportElement" class="fault-graph-wrap fault-canvas" @dragover="allowComponentDrop" @drop="onComponentDrop" @wheel="onWheel" @pointerdown="startPan" @pointermove="movePointer" @pointerup="stopPointer" @pointercancel="stopPointer">
       <div v-if="layoutLoading" class="fault-layout-loading">标准 Fault 流程布局中…</div>
       <div class="fault-graph-scene" :style="{ width: `${displayBounds.width}px`, height: `${displayBounds.height}px`, transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})` }">
         <div class="fault-graph" :style="{ width: `${displayBounds.width}px`, height: `${displayBounds.height}px` }">
@@ -230,6 +262,8 @@ onMounted(() => nextTick(fitView))
 </template>
 
 <style>
+.standard-fault-view { position: relative; }
+.standard-fault-view > .fault-component-palette { position: absolute; z-index: 5; top: 50px; right: 10px; }
 .fault-graph-wrap { overflow: hidden; }
 .fault-layout-loading { position: absolute; z-index: 3; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 10px; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 99px; background: rgba(239,246,255,.96); font-size: .76rem; pointer-events: none; }
 .graph-lines { position: absolute; inset: auto; overflow: visible; }

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { resolveFaultDraftNode, isFaultDraftNodeModified, type FaultNodeEditCommand } from '../../editor/faultDraftNodeResolver'
+import type { FaultEditorIdentityState } from '../../editor/faultEditorIdentity'
 import { aggregateReviewTasks } from '../../review/reviewTaskAggregator'
 import type { Evidence, FaultIsolationDraft } from '../../types/fault'
 import type { FaultDraftGraphEdge, FaultDraftGraphNode } from '../../graph/faultDraftGraphMapper'
 import type { FaultGraphSelection } from './faultSelection'
 
-const props = withDefaults(defineProps<{ draft: FaultIsolationDraft | null; originalDraft?: FaultIsolationDraft | null; selection: FaultGraphSelection | null; editing?: boolean }>(), { originalDraft: null, editing: false })
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; applyNodeEdit: [command: FaultNodeEditCommand]; pendingChange: [dirty: boolean] }>()
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft | null; originalDraft?: FaultIsolationDraft | null; identities?: FaultEditorIdentityState; selection: FaultGraphSelection | null; editing?: boolean }>(), { originalDraft: null, identities: undefined, editing: false })
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; applyNodeEdit: [command: FaultNodeEditCommand]; deleteNode: [nodeId: string]; pendingChange: [dirty: boolean] }>()
 const reviewTasks = computed(() => props.draft ? aggregateReviewTasks(props.draft) : [])
 const actionText = ref(''); const questionText = ref(''); const endHeading = ref(''); const endActionTexts = ref<string[]>([])
 
@@ -23,14 +24,14 @@ const selectedDetails = computed(() => {
   if (props.selection.type === 'node') {
     const node: FaultDraftGraphNode = props.selection.value
     const task = node.belongToStepId ? reviewTasks.value.find((item) => item.targetType === 'STEP' && item.targetStepId === node.belongToStepId) : undefined
-    return { heading: task?.title ?? ({ action: 'Action', question: 'Question', end: 'End', 'unresolved-placeholder': '后续目标待确认' }[node.kind]), lines: [task ? `类型：${task.targetType}` : null, task ? `状态：${task.status}` : `状态：${node.reviewStatus}`, `所属 Step：${node.belongToStepId ?? '—'}`, node.kind === 'question' ? `来源类型：${node.sourceType}` : null, node.kind === 'unresolved-placeholder' && node.candidateStepIds?.length ? `候选目标：${node.candidateStepIds.join('、')}` : null].filter(Boolean), content: task?.summary ?? node.detail, issues: task?.issues ?? node.reviewIssues, evidence: task?.sourceRefs ?? node.sourceRefs, task }
+    return { heading: task?.title ?? ({ action: 'Action', question: 'Question', end: 'End', 'unresolved-placeholder': '后续目标待确认' }[node.kind]), lines: [task ? `类型：${task.targetType}` : null, task ? `状态：${task.status}` : `状态：${node.reviewStatus}`, `所属 Step：${node.belongToStepId ?? '—'}`, node.sourceRefs.length === 0 ? '来源：人工新增' : null, node.kind === 'question' ? `来源类型：${node.sourceType}` : null, node.kind === 'unresolved-placeholder' && node.candidateStepIds?.length ? `候选目标：${node.candidateStepIds.join('、')}` : null].filter(Boolean), content: task?.summary ?? node.detail, issues: task?.issues ?? node.reviewIssues, evidence: task?.sourceRefs ?? node.sourceRefs, task }
   }
   const edge: FaultDraftGraphEdge = props.selection.value; const task = reviewTaskForEdge(edge)
   return { heading: task?.title ?? (edge.label === 'Yes' || edge.label === 'No' ? edge.label : 'Choice'), lines: [task ? '类型：BRANCH' : null, task ? `状态：${task.status}` : `状态：${edge.reviewStatus}`, edge.sourceCondition ? `原始条件：${edge.sourceCondition}` : null, `目标：${edge.to}`].filter(Boolean), content: task?.summary ?? edge.to, issues: task?.issues ?? edge.reviewIssues, evidence: task?.sourceRefs ?? edge.sourceRefs, task }
 })
 const editableNode = computed(() => {
   if (!props.editing || !props.draft || props.selection?.type !== 'node') return null
-  const resolved = resolveFaultDraftNode(props.draft, props.selection.value.id)
+  const resolved = resolveFaultDraftNode(props.draft, props.selection.value.id, props.identities)
   // A Q visual node may survive a future structural edit while its business Question is gone.
   // Do not turn that placeholder into an editable form that can never be applied.
   return resolved?.kind === 'question' && !resolved.question ? null : resolved
@@ -40,7 +41,7 @@ const selectedMissingBusinessNode = computed(() => {
   const kind = props.selection.value.kind
   return (kind === 'action' || kind === 'question' || kind === 'end') && !editableNode.value
 })
-const selectedNodeModified = computed(() => props.draft && props.selection?.type === 'node' ? isFaultDraftNodeModified(props.selection.value.id, props.draft, props.originalDraft) : false)
+const selectedNodeModified = computed(() => props.draft && props.selection?.type === 'node' ? isFaultDraftNodeModified(props.selection.value.id, props.draft, props.originalDraft, props.identities) : false)
 const formDirty = computed(() => {
   const resolved = editableNode.value
   if (!resolved) return false
@@ -63,6 +64,8 @@ function apply() {
   else if (resolved.kind === 'question') emit('applyNodeEdit', { kind: 'question', nodeId: resolved.nodeId, text: questionText.value })
   else emit('applyNodeEdit', { kind: 'end', nodeId: resolved.nodeId, heading: endHeading.value, actionTexts: [...endActionTexts.value] })
 }
+function addEndAction() { endActionTexts.value = [...endActionTexts.value, ''] }
+function removeEndAction(index: number) { endActionTexts.value = endActionTexts.value.filter((_, current) => current !== index) }
 watch([() => props.draft, () => props.selection, () => props.editing], loadForm, { immediate: true })
 watch(formDirty, (dirty) => emit('pendingChange', dirty), { immediate: true })
 onUnmounted(() => emit('pendingChange', false))
@@ -78,12 +81,12 @@ onUnmounted(() => emit('pendingChange', false))
         <h3>{{ selectedDetails.heading }} <em v-if="selectedNodeModified">已人工修改</em></h3>
         <template v-if="editableNode.kind === 'action'"><label>内容<textarea v-model="actionText" rows="5" /></label></template>
         <template v-else-if="editableNode.kind === 'question'"><label>判断内容<textarea v-model="questionText" rows="5" /></label><p class="fault-detail-line">来源类型：{{ editableNode.question?.sourceType ?? '—' }}</p><p class="fault-detail-line">回答类型：{{ editableNode.step.answer?.type ?? '—' }}（只读）</p></template>
-        <template v-else><label>标题 / Heading<input v-model="endHeading" type="text" /></label><template v-if="endActionTexts.length"><label v-for="(_, index) in endActionTexts" :key="index">结束动作 {{ index + 1 }}<textarea v-model="endActionTexts[index]" rows="3" /></label></template><p v-else class="fault-detail-line">结束动作：无</p></template>
+        <template v-else><label>标题 / Heading<input v-model="endHeading" type="text" /></label><template v-if="endActionTexts.length"><label v-for="(_, index) in endActionTexts" :key="index">结束动作 {{ index + 1 }}<textarea v-model="endActionTexts[index]" rows="3" /><button class="end-action-remove" type="button" @click="removeEndAction(index)">删除该动作</button></label></template><p v-else class="fault-detail-line">结束动作：无</p><button class="end-action-add" type="button" @click="addEndAction">添加结束动作</button></template>
         <p v-for="line in selectedDetails.lines" :key="String(line)" class="fault-detail-line">{{ line }}</p>
         <details v-if="selectedDetails.task && selectedDetails.issues.length" class="fault-diagnostics" open><summary>Review Task · {{ selectedDetails.issues.length }} 项</summary><button v-for="issue in selectedDetails.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span><span v-if="issue.relatedText">附加动作：{{ issue.relatedText }}</span></button></details>
         <button v-else v-for="issue in selectedDetails.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span></button>
         <button v-if="selectedDetails.evidence.length" class="fault-evidence" type="button" @click="emit('highlight', selectedDetails.evidence)">定位 {{ selectedDetails.evidence.length }} 个来源</button>
-        <div class="inspector-editor-actions"><button type="button" :disabled="!formDirty" @click="loadForm">取消</button><button type="submit" :disabled="!formDirty">应用</button></div>
+        <div class="inspector-editor-actions"><button class="danger" type="button" @click="emit('deleteNode', editableNode.nodeId)">删除</button><span /><button type="button" :disabled="!formDirty" @click="loadForm">取消</button><button type="submit" :disabled="!formDirty">应用</button></div>
       </form>
     </template>
     <template v-else-if="selectedDetails"><div class="inspector-content"><h3>{{ selectedDetails.heading }}</h3><p class="fault-detail-content">{{ selectedDetails.content }}</p><p v-for="line in selectedDetails.lines" :key="String(line)" class="fault-detail-line">{{ line }}</p><details v-if="selectedDetails.task && selectedDetails.issues.length" class="fault-diagnostics" open><summary>Review Task · {{ selectedDetails.issues.length }} 项</summary><button v-for="issue in selectedDetails.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span><span v-if="issue.relatedText">附加动作：{{ issue.relatedText }}</span></button></details><button v-else v-for="issue in selectedDetails.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span></button><button v-if="selectedDetails.evidence.length" class="fault-evidence" type="button" @click="emit('highlight', selectedDetails.evidence)">定位 {{ selectedDetails.evidence.length }} 个来源</button></div></template>
@@ -101,5 +104,7 @@ onUnmounted(() => emit('pendingChange', false))
 .inspector-editor-actions { display: flex; justify-content: end; gap: 7px; }
 .inspector-editor-actions button { padding: 5px 9px; border: 1px solid #93c5fd; border-radius: 5px; background: #fff; color: #1d4ed8; cursor: pointer; }
 .inspector-editor-actions button[type="submit"] { color: #fff; border-color: #2563eb; background: #2563eb; }
+.inspector-editor-actions span { flex: 1; }.inspector-editor-actions .danger, .end-action-remove { color: #b91c1c; border-color: #fecaca; background: #fff1f2; }
+.end-action-add, .end-action-remove { justify-self: start; padding: 4px 6px; border: 1px solid #93c5fd; border-radius: 4px; cursor: pointer; font: inherit; font-size: .72rem; }
 .inspector-editor-actions button:disabled { opacity: .5; cursor: not-allowed; }
 </style>
