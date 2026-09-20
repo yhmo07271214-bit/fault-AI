@@ -16,8 +16,8 @@ const MIN_ZOOM = .35
 const MAX_ZOOM = 1.8
 const FIT_PADDING = 48
 const DISPLAY_BOUNDS_PADDING = 64
-const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; enterEdit: []; exitEdit: []; undo: []; redo: []; resetDraft: []; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
 const graphPerformance = ref({ graphMappingMs: 0, graphLayoutMs: 0 })
 const graph = ref<FaultDraftGraph>(mapFaultDraftToGraphWithTiming(props.draft).graph)
 const layoutLoading = ref(false)
@@ -63,18 +63,20 @@ const displayBounds = computed<GraphBounds>(() => {
   return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY }
 })
 
-async function loadGraph() {
+async function loadGraph(shouldFit: boolean) {
   const token = ++layoutToken
   const measured = mapFaultDraftToGraphWithTiming(props.draft)
   // Render the deterministic legacy graph immediately; ELK replaces it when its
   // asynchronous port-aware layout is ready. Cycles deliberately keep this fallback.
   graph.value = measured.graph
+  reconcileGraphState()
   graphPerformance.value = { graphMappingMs: measured.graphMappingMs, graphLayoutMs: measured.graphLayoutMs }
   layoutLoading.value = true
   try {
     const laidOut = await layoutFaultGraphWithElk(measured.graph)
     if (token !== layoutToken) return
     graph.value = laidOut.graph
+    reconcileGraphState()
     graphPerformance.value = { graphMappingMs: measured.graphMappingMs, graphLayoutMs: laidOut.graphLayoutMs }
   } catch {
     // The existing deterministic mapper is intentionally retained as a safe UI fallback.
@@ -82,7 +84,7 @@ async function loadGraph() {
     if (token === layoutToken) {
       layoutLoading.value = false
       await nextTick()
-      fitView()
+      if (shouldFit) fitView()
       emit('canvasRendered', graphPerformance.value)
     }
   }
@@ -133,6 +135,7 @@ function onWheel(event: WheelEvent) {
   if (rect) zoomAround(clampZoom(viewport.value.zoom + (event.deltaY < 0 ? .1 : -.1)), event.clientX - rect.left, event.clientY - rect.top)
 }
 function autoLayout() { layoutOverrides.value = {}; selected.value = null; emit('selectionChange', null); nextTick(fitView) }
+function toggleEditing() { if (props.editing) emit('exitEdit'); else emit('enterEdit') }
 function startPan(event: PointerEvent) {
   if (event.button !== 0 || dragState.value) return
   const target = event.currentTarget as HTMLElement; target.setPointerCapture(event.pointerId)
@@ -180,7 +183,29 @@ function navigateReview(direction: number) {
   if (!reviewTasks.value.length) return
   selectReview(activeReviewIndex.value < 0 ? (direction > 0 ? 0 : reviewTasks.value.length - 1) : (activeReviewIndex.value + direction + reviewTasks.value.length) % reviewTasks.value.length)
 }
-watch(() => props.draft, () => { layoutOverrides.value = {}; selected.value = null; activeReviewIndex.value = -1; void loadGraph() }, { immediate: true })
+function reconcileGraphState() {
+  const nodeIds = new Set(graph.value.nodes.map((node) => node.id))
+  layoutOverrides.value = Object.fromEntries(Object.entries(layoutOverrides.value).filter(([id]) => nodeIds.has(id)))
+  if (!selected.value) return
+  const next = selected.value.type === 'node'
+    ? graph.value.nodes.find((node) => node.id === selected.value?.value.id)
+    : graph.value.edges.find((edge) => edge.id === selected.value?.value.id)
+  if (!next) { selected.value = null; emit('selectionChange', null); return }
+  selected.value = { type: selected.value.type, value: next } as FaultGraphSelection
+  emit('selectionChange', selected.value)
+}
+let activeSessionKey: number | undefined
+let sessionInitialDraft: FaultIsolationDraft | undefined
+watch(() => props.sessionKey, (sessionKey) => {
+  activeSessionKey = sessionKey
+  sessionInitialDraft = props.draft
+  layoutOverrides.value = {}; selected.value = null; activeReviewIndex.value = -1
+  void loadGraph(true)
+}, { immediate: true })
+watch(() => props.draft, (draft) => {
+  if (draft === sessionInitialDraft) { sessionInitialDraft = undefined; return }
+  if (activeSessionKey === props.sessionKey) void loadGraph(false)
+})
 onMounted(() => nextTick(fitView))
 </script>
 
@@ -188,7 +213,7 @@ onMounted(() => nextTick(fitView))
   <section class="standard-fault-view">
     <div class="fault-canvas-toolbar">
       <p class="fault-summary">标准 Fault 流程已生成 · <strong>{{ draft.status }}</strong><span>Steps: {{ draft.isolationSteps.length }} · Ends: {{ draft.procedureEnds.length }} · 待复核: {{ reviewTasks.length }}</span></p>
-      <div class="fault-view-actions" aria-label="画布视图工具"><button type="button" @click="fitView">适应画布</button><button type="button" @click="actualSize">实际大小</button><button type="button" aria-label="缩小" @click="adjustZoom(-.1)">−</button><output>{{ zoomPercent }}</output><button type="button" aria-label="放大" @click="adjustZoom(.1)">+</button><button type="button" @click="autoLayout">自动布局</button><template v-if="xmlEnabled"><span v-if="xmlStatus === 'GENERATED'" class="xml-ready-status">✓ XML 已生成</span><button class="xml-output-action" :class="{ generated: xmlStatus === 'GENERATED' }" type="button" :disabled="xmlGenerating || (xmlStatus !== 'GENERATED' && !canGenerateXml)" :title="xmlGenerating ? '正在生成最终 XML…' : xmlButtonTitle" @click="xmlStatus === 'GENERATED' ? emit('viewXml') : emit('generateXml')">{{ xmlGenerating ? '生成中…' : xmlStatus === 'GENERATED' ? '查看最终 XML' : '生成最终 XML' }}</button></template></div>
+      <div class="fault-view-actions" aria-label="画布视图工具"><button type="button" @click="fitView">适应画布</button><button type="button" @click="actualSize">实际大小</button><button type="button" aria-label="缩小" @click="adjustZoom(-.1)">−</button><output>{{ zoomPercent }}</output><button type="button" aria-label="放大" @click="adjustZoom(.1)">+</button><button type="button" @click="autoLayout">自动布局</button><button type="button" @click="toggleEditing">{{ editing ? '完成编辑' : '编辑流程' }}</button><template v-if="editing"><span v-if="dirty" class="editor-dirty-status">已人工修改</span><button type="button" :disabled="!canUndo" @click="emit('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="emit('redo')">重做</button><button type="button" :disabled="!dirty" @click="emit('resetDraft')">恢复识别结果</button></template><template v-if="xmlEnabled"><span v-if="xmlStatus === 'GENERATED'" class="xml-ready-status">✓ XML 已生成</span><span v-else-if="xmlStatus === 'STALE'" class="editor-dirty-status">XML 待重新生成</span><button class="xml-output-action" :class="{ generated: xmlStatus === 'GENERATED' }" type="button" :disabled="xmlGenerating || (xmlStatus !== 'GENERATED' && !canGenerateXml)" :title="xmlGenerating ? '正在生成最终 XML…' : xmlButtonTitle" @click="xmlStatus === 'GENERATED' ? emit('viewXml') : emit('generateXml')">{{ xmlGenerating ? '生成中…' : xmlStatus === 'GENERATED' ? '查看最终 XML' : '生成最终 XML' }}</button></template></div>
       <div v-if="reviewTasks.length" class="review-navigation"><button type="button" class="review-trigger" @click="reviewListOpen = !reviewListOpen">待复核 {{ reviewTasks.length }}</button><button type="button" aria-label="上一项复核任务" @click="navigateReview(-1)">‹</button><span>{{ activeReviewLabel }}</span><button type="button" aria-label="下一项复核任务" @click="navigateReview(1)">›</button><div v-if="reviewListOpen" class="review-popover"><strong>待复核任务</strong><button v-for="(task, index) in reviewTasks" :key="task.id" type="button" :class="{ active: activeReviewIndex === index }" @click="selectReview(index)"><b>{{ index + 1 }}. {{ task.targetType === 'BRANCH' ? '分支' : '步骤' }}</b><span>{{ task.summary }}</span></button></div></div>
     </div>
     <div ref="viewportElement" class="fault-graph-wrap fault-canvas" @wheel="onWheel" @pointerdown="startPan" @pointermove="movePointer" @pointerup="stopPointer" @pointercancel="stopPointer">
@@ -207,4 +232,5 @@ onMounted(() => nextTick(fitView))
 .fault-graph-wrap { overflow: hidden; }
 .fault-layout-loading { position: absolute; z-index: 3; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 10px; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 99px; background: rgba(239,246,255,.96); font-size: .76rem; pointer-events: none; }
 .graph-lines { position: absolute; inset: auto; overflow: visible; }
+.editor-dirty-status { padding: 4px 7px; color: #92400e; border: 1px solid #fcd34d; border-radius: 5px; background: #fffbeb; font-size: .74rem; font-weight: 700; }
 </style>

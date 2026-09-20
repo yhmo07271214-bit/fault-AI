@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import SourcePanel from '../components/workbench/SourcePanel.vue'
 import RecognitionStatusBar from '../components/workbench/RecognitionStatusBar.vue'
 import FaultInspectorPanel from '../components/workbench/FaultInspectorPanel.vue'
@@ -9,6 +9,7 @@ import StandardFaultGraphView from '../components/StandardFaultGraphView.vue'
 import { parseWord } from '../api/documents'
 import { recognizeImage, recognizeSemantic } from '../api/ai'
 import { compileFaultXml } from '../api/faultXml'
+import { useFaultEditorSession } from '../editor/useFaultEditorSession'
 import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionFrontendTiming, RecognitionResponse, VisionRecognitionResponse, VisionSourceRegion } from '../types/fault'
 import type { FaultGraphSelection } from '../components/workbench/faultSelection'
 
@@ -36,6 +37,7 @@ const highlightedRegionIds = ref<string[]>([])
 const feedback = ref('')
 const error = ref('')
 const elapsedSeconds = ref(0)
+const editorSession = useFaultEditorSession()
 let recognitionTimer: ReturnType<typeof setInterval> | undefined
 let frontendRecognitionStartedAt: number | null = null
 
@@ -68,13 +70,18 @@ function chooseFile() { input.value?.click() }
 function stopTimer() { if (recognitionTimer) clearInterval(recognitionTimer); recognitionTimer = undefined }
 const highlightedRegions = computed<VisionSourceRegion[]>(() => (visionRecognition.value?.visionSemantic.sourceRegions ?? []).filter((item) => highlightedRegionIds.value.includes(item.id)))
 const focusRegion = computed(() => highlightedRegions.value[0] ?? null)
-const activeFaultDraft = computed(() => sourceMode.value === 'image' ? visionRecognition.value?.faultIsolationDraft ?? null : recognition.value?.faultIsolationDraft ?? null)
+const recognizedFaultDraft = computed(() => sourceMode.value === 'image' ? visionRecognition.value?.faultIsolationDraft ?? null : recognition.value?.faultIsolationDraft ?? null)
+const activeFaultDraft = computed(() => editorSession.workingDraft.value)
 function selectSourceMode(mode: SourceMode) { if (sourceMode.value !== mode) clearWorkspace(); sourceMode.value = mode }
+
+watch(editorSession.businessRevision, (revision) => {
+  if (revision > 0 && xmlGenerationStatus.value === 'GENERATED') xmlGenerationStatus.value = 'STALE'
+})
 
 async function onFileChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
-  error.value = ''; feedback.value = ''; parsedDocument.value = null; recognition.value = null; visionRecognition.value = null
+  error.value = ''; feedback.value = ''; parsedDocument.value = null; recognition.value = null; visionRecognition.value = null; editorSession.clearSession()
   highlightedRegionIds.value = []; if (imageUrl.value) URL.revokeObjectURL(imageUrl.value); imageUrl.value = null
   selectedGraphItem.value = null; highlightedCellIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   const imageExtensions = /\.(png|jpe?g|webp)$/i
@@ -95,7 +102,7 @@ async function startRecognition() {
   error.value = ''
   if (sourceMode.value === 'word' && !parsedDocument.value) { error.value = '请先上传 Word / 表格资料。'; return }
   if (sourceMode.value === 'image' && !selectedFile.value) { error.value = '请先上传流程图图片。'; return }
-  recognition.value = null; visionRecognition.value = null; selectedGraphItem.value = null; highlightedCellIds.value = []; highlightedRegionIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
+  recognition.value = null; visionRecognition.value = null; editorSession.clearSession(); selectedGraphItem.value = null; highlightedCellIds.value = []; highlightedRegionIds.value = []; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   recognizing.value = true; feedback.value = sourceMode.value === 'image' ? 'AI 正在理解流程图…' : 'AI 语义识别中…'; elapsedSeconds.value = 0
   const startedAt = Date.now(); const frontendStartedAt = performance.now(); frontendRecognitionStartedAt = frontendStartedAt
   stopTimer(); recognitionTimer = setInterval(() => { elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000) }, 1000)
@@ -105,6 +112,10 @@ async function startRecognition() {
     frontendTiming.value = { frontendApiWaitMs: apiResponseReceivedAt - frontendStartedAt, graphMappingMs: 0, graphLayoutMs: 0, frontendPostResponseMs: 0, userPerceivedTotalMs: 0 }
     if (sourceMode.value === 'image') visionRecognition.value = result as VisionRecognitionResponse
     else recognition.value = result as RecognitionResponse
+    const recognizedDraft = sourceMode.value === 'image'
+      ? (result as VisionRecognitionResponse).faultIsolationDraft
+      : (result as RecognitionResponse).faultIsolationDraft
+    if (recognizedDraft) editorSession.startSession(recognizedDraft)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'AI 识别失败，请稍后重试。'
   } finally { recognizing.value = false; stopTimer() }
@@ -136,9 +147,13 @@ async function generateFinalXml() {
   finally { xmlGenerating.value = false }
 }
 function clearWorkspace() {
-  stopTimer(); selectedFile.value = null; parsedDocument.value = null; recognition.value = null; visionRecognition.value = null; selectedGraphItem.value = null
+  stopTimer(); selectedFile.value = null; parsedDocument.value = null; recognition.value = null; visionRecognition.value = null; editorSession.clearSession(); selectedGraphItem.value = null
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value); imageUrl.value = null; highlightedCellIds.value = []; highlightedRegionIds.value = []; feedback.value = ''; error.value = ''; elapsedSeconds.value = 0; xmlGenerationStatus.value = 'NOT_GENERATED'; xmlResult.value = null; xmlDrawerOpen.value = false; frontendTiming.value = null
   if (input.value) input.value.value = ''
+}
+function resetEditorDraft() {
+  if (!editorSession.dirty.value) return
+  if (window.confirm('当前人工修改将被清除，是否恢复为 AI 识别结果？')) editorSession.resetToOriginal()
 }
 onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUrl.value) })
 </script>
@@ -163,7 +178,7 @@ onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUr
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" :image-url="imageUrl" :highlighted-regions="highlightedRegions" :focus-region="focusRegion" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
         <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="activeFaultDraft" class="flow-status" :class="activeFaultDraft.status.toLowerCase()">{{ activeFaultDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
+        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :session-key="editorSession.sessionKey.value" :editing="editorSession.isEditing.value" :dirty="editorSession.dirty.value" :can-undo="editorSession.canUndo.value" :can-redo="editorSession.canRedo.value" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @enter-edit="editorSession.enterEdit" @exit-edit="editorSession.exitEdit" @undo="editorSession.undo" @redo="editorSession.redo" @reset-draft="resetEditorDraft" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
         <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图并构建标准流程' : '正在识别并构建故障关系' }}</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
         <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">!</span><p>图片 Vision 语义未能生成标准 Fault 流程图。</p></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
