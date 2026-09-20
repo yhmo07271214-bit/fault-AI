@@ -190,7 +190,7 @@ export interface VisionSemanticStep { id: string; subject: string | null; action
 export interface VisionProcedureEnd { id: string; text: string | null; actions: VisionSemanticAction[]; sourceRegions: string[] }
 export interface VisionReviewIssue { code: string; severity: 'info' | 'warning' | 'blocking'; message: string; sourceRegions: string[] }
 export interface VisionFaultSemanticDraft { documentSummary: string | null; entryStepId: string | null; steps: VisionSemanticStep[]; procedureEnds: VisionProcedureEnd[]; sourceRegions: VisionSourceRegion[]; reviewIssues: VisionReviewIssue[]; status: 'READY' | 'REVIEW_REQUIRED' | 'FAILED' }
-export interface VisionRecognitionResponse { requestId: string; sourceType: 'IMAGE'; visionSemantic: VisionFaultSemanticDraft; outputMode: string; rawModelResponse: string; debugLogFileName: string | null; timing: RecognitionTiming | null }
+export interface VisionRecognitionResponse { requestId: string; sourceType: 'IMAGE'; visionSemantic: VisionFaultSemanticDraft; faultIsolationDraft: FaultIsolationDraft | null; outputMode: string; rawModelResponse: string; debugLogFileName: string | null; timing: RecognitionTiming | null }
 
 export interface RecognitionTiming {
   totalBackendMs: number

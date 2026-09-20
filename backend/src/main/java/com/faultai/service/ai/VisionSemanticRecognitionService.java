@@ -2,6 +2,9 @@ package com.faultai.service.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faultai.dto.vision.*;
+import com.faultai.dto.faultdraft.FaultIsolationDraft;
+import com.faultai.service.faultdraft.FaultIsolationDraftBuildException;
+import com.faultai.service.faultdraft.VisionFaultIsolationDraftBuilder;
 import com.faultai.service.debug.*;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -9,8 +12,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class VisionSemanticRecognitionService {
-    private final HttpAiModelClient client; private final ObjectMapper mapper; private final VisionSemanticDraftValidator validator;
-    public VisionSemanticRecognitionService(HttpAiModelClient client, ObjectMapper mapper, VisionSemanticDraftValidator validator) { this.client = client; this.mapper = mapper; this.validator = validator; }
+    private final HttpAiModelClient client; private final ObjectMapper mapper; private final VisionSemanticDraftValidator validator; private final VisionFaultIsolationDraftBuilder faultDraftBuilder;
+    public VisionSemanticRecognitionService(HttpAiModelClient client, ObjectMapper mapper, VisionSemanticDraftValidator validator, VisionFaultIsolationDraftBuilder faultDraftBuilder) { this.client = client; this.mapper = mapper; this.validator = validator; this.faultDraftBuilder = faultDraftBuilder; }
     public VisionRecognitionResponse recognize(MultipartFile file) {
         validateUpload(file);
         DebugTrace trace = DebugTrace.start(file.getOriginalFilename()); RecognitionTimingCollector timing = new RecognitionTimingCollector(trace.requestId(), trace);
@@ -24,8 +27,11 @@ public class VisionSemanticRecognitionService {
             List<String> errors = validator.validate(draft);
             if (!errors.isEmpty()) throw new InvalidVisionSemanticDraftException("AI 返回结果未通过 Vision Semantic 结构校验。", raw, errors, null);
             trace.stage(5, "VISION_SEMANTIC"); trace.json("Vision Semantic", draft, mapper);
-            return new VisionRecognitionResponse(trace.requestId(), "IMAGE", draft, "json_schema", raw, trace.fileName(), timing.snapshot());
+            long draftBuildStart = System.nanoTime(); FaultIsolationDraft faultDraft = faultDraftBuilder.build(draft); timing.faultDraftBuild((System.nanoTime() - draftBuildStart) / 1_000_000);
+            trace.stage(6, "VISION_FAULT_DRAFT_BUILD"); trace.json("Vision Fault Isolation Draft", faultDraft, mapper);
+            return new VisionRecognitionResponse(trace.requestId(), "IMAGE", draft, faultDraft, "json_schema", raw, trace.fileName(), timing.snapshot());
         } catch (InvalidVisionSemanticDraftException | AiServiceException e) { throw e; }
+        catch (FaultIsolationDraftBuildException e) { throw new InvalidVisionSemanticDraftException("Vision Semantic 无法生成 Fault Isolation Draft。", raw, e.getIssues(), e); }
         catch (Exception e) { throw new InvalidVisionSemanticDraftException("AI 返回的内容不是可用的 VisionFaultSemanticDraft JSON。", raw, List.of("无法将模型输出解析为预期 JSON。"), e); }
         finally { DebugTraceContext.clear(); trace.close(); }
     }

@@ -68,6 +68,7 @@ function chooseFile() { input.value?.click() }
 function stopTimer() { if (recognitionTimer) clearInterval(recognitionTimer); recognitionTimer = undefined }
 const highlightedRegions = computed<VisionSourceRegion[]>(() => (visionRecognition.value?.visionSemantic.sourceRegions ?? []).filter((item) => highlightedRegionIds.value.includes(item.id)))
 const focusRegion = computed(() => highlightedRegions.value[0] ?? null)
+const activeFaultDraft = computed(() => sourceMode.value === 'image' ? visionRecognition.value?.faultIsolationDraft ?? null : recognition.value?.faultIsolationDraft ?? null)
 function selectSourceMode(mode: SourceMode) { if (sourceMode.value !== mode) clearWorkspace(); sourceMode.value = mode }
 
 async function onFileChange(event: Event) {
@@ -109,7 +110,11 @@ async function startRecognition() {
   } finally { recognizing.value = false; stopTimer() }
 }
 
-function highlightEvidence(evidence: Evidence[]) { highlightedCellIds.value = [...new Set(evidence.map((item) => item.cellId))] }
+function highlightEvidence(evidence: Evidence[]) {
+  const visionIds = evidence.map((item) => item.cellId).filter((id) => id.startsWith('VISION::')).map((id) => id.slice('VISION::'.length))
+  const cellIds = evidence.map((item) => item.cellId).filter((id) => !id.startsWith('VISION::'))
+  highlightedCellIds.value = [...new Set(cellIds)]; highlightedRegionIds.value = [...new Set(visionIds)]
+}
 function highlightRegions(regionIds: string[]) { highlightedRegionIds.value = [...new Set(regionIds)] }
 function recordCanvasRendered(metrics: { graphMappingMs: number; graphLayoutMs: number }) {
   if (!frontendTiming.value) return
@@ -157,14 +162,14 @@ onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUr
     <section class="workspace-grid" aria-label="Fault 识别与编辑工作台">
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" :image-url="imageUrl" :highlighted-regions="highlightedRegions" :focus-region="focusRegion" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
-        <header class="panel-heading"><div><h2>{{ sourceMode === 'image' ? '标准 Fault 流程图（下一批）' : '标准 Fault 流程图' }}</h2></div><span v-if="recognition?.faultIsolationDraft" class="flow-status" :class="recognition.faultIsolationDraft.status.toLowerCase()">{{ recognition.faultIsolationDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="recognition?.faultIsolationDraft" :draft="recognition.faultIsolationDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
-        <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图语义' : '正在识别并构建故障关系' }}</strong><p>{{ sourceMode === 'image' ? '本批只生成 Vision Semantic，不生成标准 Fault 流程图。' : '当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。' }}</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
-        <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>图片语义识别完成后，下一批将生成标准 Fault 流程图。</p></div>
+        <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="activeFaultDraft" class="flow-status" :class="activeFaultDraft.status.toLowerCase()">{{ activeFaultDraft.status }}</span></header>
+        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" :xml-enabled="sourceMode === 'word'" @highlight="highlightEvidence" @selection-change="selectedGraphItem = $event" @canvas-rendered="recordCanvasRendered" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
+        <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图并构建标准流程' : '正在识别并构建故障关系' }}</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
+        <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">!</span><p>图片 Vision 语义未能生成标准 Fault 流程图。</p></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
         <div v-else class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，标准 Fault 流程将在此生成。</p></div>
       </section>
-      <FaultInspectorPanel :draft="recognition?.faultIsolationDraft ?? null" :selection="selectedGraphItem" @highlight="highlightEvidence" />
+      <FaultInspectorPanel :draft="activeFaultDraft" :selection="selectedGraphItem" @highlight="highlightEvidence" />
     </section>
     <TechnicalDetailsPanel :recognition="recognition" :vision-recognition="visionRecognition" :frontend-timing="frontendTiming" @highlight="highlightEvidence" @highlight-regions="highlightRegions" @expanded-change="technicalDetailsExpanded = $event" />
     <FinalFaultXmlDrawer :open="xmlDrawerOpen" :result="xmlResult" :source-file-name="parsedDocument?.fileName ?? selectedFile?.name ?? null" @close="xmlDrawerOpen = false" />

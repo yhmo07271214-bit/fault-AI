@@ -58,7 +58,7 @@ const selectedDetails = computed(() => {
           <button v-for="issue in selectedDetails.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span><span v-if="issue.relatedText">附加动作：{{ issue.relatedText }}</span></button>
         </details>
         <button v-else v-for="issue in selectedDetails.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span></button>
-        <button v-if="selectedDetails.evidence.length" class="fault-evidence" type="button" @click="emit('highlight', selectedDetails.evidence)">定位 {{ selectedDetails.evidence.length }} 个 Word 来源</button>
+        <button v-if="selectedDetails.evidence.length" class="fault-evidence" type="button" @click="emit('highlight', selectedDetails.evidence)">定位 {{ selectedDetails.evidence.length }} 个来源</button>
       </div>
     </template>
     <div v-else class="inspector-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>{{ draft ? '选择 Action、Question、Branch 或 End，查看属性、复核与 Word 来源。' : '识别完成后可在此查看当前选中对象。' }}</p></div>
