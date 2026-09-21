@@ -6,6 +6,7 @@ import type {
   IsolationStepDraft,
 } from '../types/fault'
 import type { FaultEditorIdentityState } from '../editor/faultEditorIdentity'
+import { applyFaultGraphTopology } from './faultGraphTopology'
 
 export type FaultDraftGraphNodeKind = 'action' | 'question' | 'end' | 'unresolved-placeholder'
 export type FaultDraftGraphEdgeKind = 'internal' | 'branch'
@@ -159,7 +160,7 @@ export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft, ident
   }
 
   const layoutStartedAt = performance.now()
-  const graph = layout(nodes, edges)
+  const graph = layout(nodes, edges, draft.entryStepId)
   const graphLayoutMs = performance.now() - layoutStartedAt
   const result = { ...graph, reviewIssueCount: uniqueFaultDraftReviewIssues(draft).length }
   return { graph: result, graphMappingMs: Math.max(0, performance.now() - mappingStartedAt - graphLayoutMs), graphLayoutMs }
@@ -265,7 +266,7 @@ function uniqueIssues(issues: FaultDraftReviewIssue[]) {
   return [...unique.values()]
 }
 
-function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<FaultDraftGraph, 'reviewIssueCount'> {
+function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[], entryStepId?: string | null): Omit<FaultDraftGraph, 'reviewIssueCount'> {
   const ids = [...nodes.keys()].sort()
   const successors = new Map(ids.map((id) => [id, [] as string[]]))
   bareEdges.forEach((edge) => successors.get(edge.from)?.push(edge.to))
@@ -347,16 +348,10 @@ function layout(nodes: Map<string, BareNode>, bareEdges: BareEdge[]): Omit<Fault
     })
     maxColumns = Math.max(maxColumns, Math.ceil(column))
   }
-  const byId = new Map(positioned.map((node) => [node.id, node]))
-  let backRoute = 0
-  const edges = bareEdges.map((edge) => {
-    const from = byId.get(edge.from)!
-    const to = byId.get(edge.to)!
-    const backEdge = from.component === to.component || to.level <= from.level
-    return { ...edge, backEdge, backRoute: backEdge ? backRoute++ : -1 }
-  })
+  const provisionalEdges = bareEdges.map((edge) => ({ ...edge, backEdge: false, backRoute: -1 }))
+  const edges = applyFaultGraphTopology(positioned, provisionalEdges, entryStepId).edges
   const maxNodeY = Math.max(96, ...positioned.map((node) => node.y))
-  return { nodes: positioned, edges, width: Math.max(680, maxColumns * 244 + 110), height: Math.max(340, maxNodeY + 150, backRoute * 30 + 110) }
+  return { nodes: positioned, edges, width: Math.max(680, maxColumns * 244 + 110), height: Math.max(340, maxNodeY + 150) }
 }
 
 function componentOrder(components: string[][]) {

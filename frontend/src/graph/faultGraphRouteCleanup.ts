@@ -35,8 +35,9 @@ export function detectRouteIssues(edges: FaultDraftGraphEdge[]): RouteIssue[] {
 /** Two bounded deterministic passes: sibling branches first, then remaining global conflicts. */
 export function cleanupOrthogonalRoutes(nodes: FaultDraftGraphNode[], sourceEdges: FaultDraftGraphEdge[]) {
   const startedAt = performance.now()
-  let edges: FaultDraftGraphEdge[] = sourceEdges.map((edge) => ({ ...edge, routePoints: edge.routePoints?.map(copyPoint) }))
-  const before = detectRouteIssues(edges)
+  const feedback = sourceEdges.filter((edge) => edge.backEdge).map((edge) => ({ ...edge, routePoints: edge.routePoints?.map(copyPoint) }))
+  let edges: FaultDraftGraphEdge[] = sourceEdges.filter((edge) => !edge.backEdge).map((edge) => ({ ...edge, routePoints: edge.routePoints?.map(copyPoint) }))
+  const before = detectRouteIssues([...edges, ...feedback])
   const siblingGroups = new Map<string, FaultDraftGraphEdge[]>()
   edges.filter((edge) => edge.kind === 'branch').forEach((edge) => siblingGroups.set(edge.from, [...(siblingGroups.get(edge.from) ?? []), edge]))
   // Pass 1: stable branch order prevents a local lane adjustment from swapping siblings.
@@ -49,8 +50,12 @@ export function cleanupOrthogonalRoutes(nodes: FaultDraftGraphNode[], sourceEdge
     if (!affected.size) break
     [...affected].sort().forEach((edgeId) => { edges = improveRoute(edgeId, nodes, edges) })
   }
-  const after = detectRouteIssues(edges)
-  const finalized = edges.map((edge) => ({ ...edge, labelPoint: edge.label ? branchLabelPoint(edge.routePoints ?? []) : undefined }))
+  const regularById = new Map(edges.map((edge) => [edge.id, edge]))
+  const finalized = sourceEdges.map((edge) => {
+    const route = regularById.get(edge.id) ?? feedback.find((item) => item.id === edge.id)!
+    return { ...route, labelPoint: route.label ? branchLabelPoint(route.routePoints ?? [], route.sourceAnchor) : undefined }
+  })
+  const after = detectRouteIssues(finalized)
   return {
     edges: finalized,
     metrics: {

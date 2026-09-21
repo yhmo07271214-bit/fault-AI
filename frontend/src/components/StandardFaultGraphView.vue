@@ -47,8 +47,8 @@ const displayNodes = computed(() => graph.value.nodes.map((node) => ({ ...node, 
 const displayEdges = computed(() => graph.value.edges.map((edge) => {
   const routePoints = !hasLayoutOverride(edge) && edge.routePoints?.length
     ? edge.routePoints
-    : manualVisualRoute(edge, displayNodes.value, graph.value.edges, graph.value.width)
-  return { ...edge, routePoints, labelPoint: edge.label ? (!hasLayoutOverride(edge) && edge.labelPoint ? edge.labelPoint : branchLabelPoint(routePoints)) : undefined }
+    : manualVisualRoute(edge, displayNodes.value, graph.value.edges)
+  return { ...edge, routePoints, labelPoint: edge.label ? (!hasLayoutOverride(edge) && edge.labelPoint ? edge.labelPoint : branchLabelPoint(routePoints, routePoints[0])) : undefined }
 }))
 const displayEdgesById = computed(() => new Map(displayEdges.value.map((edge) => [edge.id, edge])))
 const zoomPercent = computed(() => `${Math.round(viewport.value.zoom * 100)}%`)
@@ -93,15 +93,15 @@ const displayBounds = computed<GraphBounds>(() => {
 async function loadGraph(shouldFit: boolean) {
   const token = ++layoutToken
   const measured = mapFaultDraftToGraphWithTiming(props.draft, props.identities)
-  // Render the deterministic legacy graph immediately; ELK replaces it when its
-  // asynchronous port-aware layout is ready. Cycles deliberately keep this fallback.
+  // Render the deterministic mapper immediately; ELK then replaces it with the
+  // complete port-aware layout, including graphs that contain real feedback loops.
   graph.value = measured.graph
   autoSelectCreatedNode()
   reconcileGraphState()
   graphPerformance.value = { graphMappingMs: measured.graphMappingMs, graphLayoutMs: measured.graphLayoutMs }
   layoutLoading.value = true
   try {
-    const laidOut = await layoutFaultGraphWithElk(measured.graph)
+    const laidOut = await layoutFaultGraphWithElk(measured.graph, props.draft.entryStepId)
     if (token !== layoutToken) return
     graph.value = laidOut.graph
     autoSelectCreatedNode()
@@ -113,7 +113,7 @@ async function loadGraph(shouldFit: boolean) {
     if (token === layoutToken) {
       layoutLoading.value = false
       await nextTick()
-      if (shouldFit) fitView()
+      if (shouldFit) applyInitialReadableView()
       emit('canvasRendered', graphPerformance.value)
     }
   }
@@ -151,6 +151,18 @@ function fitView() {
   const zoom = clampZoom(Math.min((element.clientWidth - FIT_PADDING * 2) / bounds.width, (element.clientHeight - FIT_PADDING * 2) / bounds.height))
   viewport.value = { zoom, x: (element.clientWidth - bounds.width * zoom) / 2 - bounds.minX * zoom, y: (element.clientHeight - bounds.height * zoom) / 2 - bounds.minY * zoom }
 }
+function applyInitialReadableView() {
+  const element = viewportElement.value
+  if (!element) return
+  const bounds = displayBounds.value
+  const fullFitZoom = Math.min((element.clientWidth - FIT_PADDING * 2) / bounds.width, (element.clientHeight - FIT_PADDING * 2) / bounds.height)
+  if (fullFitZoom >= .72) { fitView(); return }
+  const entry = displayNodes.value.find((node) => node.belongToStepId === props.draft.entryStepId && node.isStepEntry)
+    ?? displayNodes.value.find((node) => node.belongToStepId === props.draft.entryStepId)
+  const zoom = .72
+  if (!entry) { viewport.value = { zoom, x: (element.clientWidth - bounds.width * zoom) / 2 - bounds.minX * zoom, y: 88 - bounds.minY * zoom }; return }
+  viewport.value = { zoom, x: element.clientWidth / 2 - entry.x * zoom, y: 86 - entry.y * zoom }
+}
 function actualSize() {
   const element = viewportElement.value
   if (!element) return
@@ -169,7 +181,7 @@ function onWheel(event: WheelEvent) {
   event.preventDefault(); const rect = viewportElement.value?.getBoundingClientRect()
   if (rect) zoomAround(clampZoom(viewport.value.zoom + (event.deltaY < 0 ? .1 : -.1)), event.clientX - rect.left, event.clientY - rect.top)
 }
-function autoLayout() { layoutOverrides.value = {}; selected.value = null; emit('selectionChange', null); nextTick(fitView) }
+function autoLayout() { layoutOverrides.value = {}; selected.value = null; emit('selectionChange', null); nextTick(applyInitialReadableView) }
 function toggleEditing() { if (props.editing) emit('exitEdit'); else emit('enterEdit') }
 function startPan(event: PointerEvent) {
   if (event.button !== 0 || dragState.value) return
@@ -304,7 +316,7 @@ function handleKeyboardShortcut(event: KeyboardEvent) {
   event.preventDefault()
   emit('deleteSelection', selection)
 }
-onMounted(() => { window.addEventListener('keydown', handleKeyboardShortcut); nextTick(fitView) })
+onMounted(() => { window.addEventListener('keydown', handleKeyboardShortcut); nextTick(applyInitialReadableView) })
 onUnmounted(() => window.removeEventListener('keydown', handleKeyboardShortcut))
 </script>
 

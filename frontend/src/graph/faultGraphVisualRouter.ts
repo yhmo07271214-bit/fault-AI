@@ -13,7 +13,7 @@ export function adaptElkRoutes(nodes: FaultDraftGraphNode[], edges: FaultDraftGr
     const sourceAnchor = anchors.get(`${edge.id}::SOURCE`)
     const targetAnchor = anchors.get(`${edge.id}::TARGET`)
     const elkRoutePoints = elkRoutes.get(edge.id)
-    const routePoints = sourceAnchor && targetAnchor
+    const routePoints = edge.backEdge ? [] : sourceAnchor && targetAnchor
       ? adaptRoute(sourceAnchor, targetAnchor, elkRoutePoints ?? [], edge, nodes)
       : elkRoutePoints ?? []
     return {
@@ -22,27 +22,38 @@ export function adaptElkRoutes(nodes: FaultDraftGraphNode[], edges: FaultDraftGr
       targetAnchor,
       elkRoutePoints: elkRoutePoints?.map(copyPoint),
       routePoints,
-      labelPoint: edge.label ? branchLabelPoint(routePoints) : undefined,
+      labelPoint: edge.label && routePoints.length ? branchLabelPoint(routePoints, sourceAnchor) : undefined,
     }
   })
 }
 
 /** Used after a manual node drag: anchors move with the node, no ELK rerun. */
-export function manualVisualRoute(edge: FaultDraftGraphEdge, nodes: FaultDraftGraphNode[], allEdges: FaultDraftGraphEdge[], graphWidth: number) {
+export function manualVisualRoute(edge: FaultDraftGraphEdge, nodes: FaultDraftGraphNode[], allEdges: FaultDraftGraphEdge[]) {
   const anchors = buildVisualAnchors(nodes, allEdges)
   const sourceAnchor = anchors.get(`${edge.id}::SOURCE`)
   const targetAnchor = anchors.get(`${edge.id}::TARGET`)
   if (!sourceAnchor || !targetAnchor) return []
-  if (edge.backEdge) {
-    const routeOffset = 38 + Math.floor(edge.backRoute / 2) * 34
-    const routeX = edge.backRoute % 2 === 0 ? routeOffset : graphWidth - routeOffset
-    return compact([sourceAnchor, { x: sourceAnchor.x, y: sourceAnchor.y + 28 }, { x: routeX, y: sourceAnchor.y + 28 }, { x: routeX, y: targetAnchor.y - 28 }, { x: targetAnchor.x, y: targetAnchor.y - 28 }, targetAnchor])
-  }
+  if (edge.backEdge) return feedbackVisualRoute(edge, nodes, allEdges, anchors)
   const channelY = sourceAnchor.y + Math.max(34, (targetAnchor.y - sourceAnchor.y) / 2)
   return compact([sourceAnchor, { x: sourceAnchor.x, y: channelY }, { x: targetAnchor.x, y: channelY }, targetAnchor])
 }
 
-export function branchLabelPoint(points: Point[]) {
+/** Routes only genuine DFS feedback edges outside the live node bounds. */
+export function feedbackVisualRoute(edge: FaultDraftGraphEdge, nodes: FaultDraftGraphNode[], allEdges: FaultDraftGraphEdge[], suppliedAnchors?: Map<string, FaultVisualAnchor>) {
+  const anchors = suppliedAnchors ?? buildVisualAnchors(nodes, allEdges)
+  const source = anchors.get(`${edge.id}::SOURCE`); const target = anchors.get(`${edge.id}::TARGET`)
+  if (!source || !target) return []
+  const feedback = allEdges.filter((item) => item.backEdge).sort((left, right) => left.backRoute - right.backRoute || edgeOrder(left, right))
+  const bounds = nodeBounds(nodes)
+  const lanes = allocateFeedbackLanes(feedback, anchors, bounds)
+  const lane = lanes.get(edge.id)
+  if (!lane) return []
+  const departureY = source.y + 30
+  const arrivalY = target.y - 30
+  return compact([source, { x: source.x, y: departureY }, { x: lane.x, y: departureY }, { x: lane.x, y: arrivalY }, { x: target.x, y: arrivalY }, target])
+}
+
+export function branchLabelPoint(points: Point[], source?: Point) {
   const horizontal = points.slice(1).map((point, index) => ({ from: points[index], to: point, index }))
     .filter((segment) => segment.from.y === segment.to.y && Math.abs(segment.to.x - segment.from.x) >= 18)
   // Labels follow the first individual departure segment when possible, instead
@@ -50,8 +61,13 @@ export function branchLabelPoint(points: Point[]) {
   const segment = horizontal[0] ?? points.slice(1).map((point, index) => ({ from: points[index], to: point, index }))
     .filter((item) => item.from.y === item.to.y)
     .sort((left, right) => Math.abs(right.to.x - right.from.x) - Math.abs(left.to.x - left.from.x))[0]
-  if (segment) return { x: (segment.from.x + segment.to.x) / 2, y: segment.from.y }
-  return copyPoint(points[Math.floor(points.length / 2)] ?? { x: 0, y: 0 })
+  if (segment) {
+    const length = Math.abs(segment.to.x - segment.from.x)
+    const offset = Math.min(48, Math.max(36, length / 2))
+    return { x: length <= 96 ? (segment.from.x + segment.to.x) / 2 : segment.from.x + Math.sign(segment.to.x - segment.from.x) * offset, y: segment.from.y }
+  }
+  const departure = source ?? points[0]
+  return departure ? { x: departure.x + 28, y: departure.y + 30 } : { x: 0, y: 0 }
 }
 
 function buildVisualAnchors(nodes: FaultDraftGraphNode[], edges: FaultDraftGraphEdge[]) {
@@ -148,5 +164,26 @@ function overlaps(first: number, second: number, left: number, right: number) {
 }
 function compact(points: Point[]) {
   return points.map(copyPoint).filter((point, index, all) => index === 0 || point.x !== all[index - 1].x || point.y !== all[index - 1].y)
+}
+function nodeBounds(nodes: FaultDraftGraphNode[]) {
+  if (!nodes.length) return { minX: 0, maxX: 0 }
+  return nodes.reduce((bounds, node) => {
+    const geometry = faultNodeGeometry(node.kind)
+    return { minX: Math.min(bounds.minX, node.x - geometry.width / 2), maxX: Math.max(bounds.maxX, node.x + geometry.width / 2) }
+  }, { minX: Number.POSITIVE_INFINITY, maxX: Number.NEGATIVE_INFINITY })
+}
+function allocateFeedbackLanes(edges: FaultDraftGraphEdge[], anchors: Map<string, FaultVisualAnchor>, bounds: { minX: number; maxX: number }) {
+  const leftCount = { value: 0 }; const rightCount = { value: 0 }
+  const lanes = new Map<string, { x: number }>()
+  edges.forEach((edge) => {
+    const source = anchors.get(`${edge.id}::SOURCE`); const target = anchors.get(`${edge.id}::TARGET`)
+    if (!source || !target) return
+    const leftDistance = (source.x - bounds.minX) + (target.x - bounds.minX)
+    const rightDistance = (bounds.maxX - source.x) + (bounds.maxX - target.x)
+    const left = leftDistance <= rightDistance
+    const index = left ? leftCount.value++ : rightCount.value++
+    lanes.set(edge.id, { x: left ? bounds.minX - 48 - index * 46 : bounds.maxX + 48 + index * 46 })
+  })
+  return lanes
 }
 function copyPoint(point: Point): Point { return { x: point.x, y: point.y } }
