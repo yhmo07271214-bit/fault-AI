@@ -54,7 +54,7 @@ const displayEdgesById = computed(() => new Map(displayEdges.value.map((edge) =>
 const zoomPercent = computed(() => `${Math.round(viewport.value.zoom * 100)}%`)
 const activeReviewLabel = computed(() => activeReviewIndex.value >= 0 ? `${activeReviewIndex.value + 1} / ${reviewTasks.value.length}` : `0 / ${reviewTasks.value.length}`)
 const canGenerateXml = computed(() => reviewTasks.value.length === 0 && (props.editorValidation?.validForXml ?? true))
-const xmlButtonTitle = computed(() => canGenerateXml.value ? '确认标准 Fault 流程图无误后生成最终 XML。' : props.editorValidation && !props.editorValidation.validForXml ? '当前流程存在未完成结构，请完善后再生成 XML。' : `当前仍有 ${reviewTasks.value.length} 项待复核，请先完成流程确认。`)
+const xmlButtonTitle = computed(() => canGenerateXml.value ? '确认标准 Fault 流程图无误后生成最终 XML。' : reviewTasks.value.length ? `当前仍有 ${reviewTasks.value.length} 项待复核，请先完成流程确认。` : '当前流程存在未完成结构，请完善后再生成 XML。')
 const branchHandles = computed(() => {
   if (!props.editing || selected.value?.type !== 'node' || selected.value.value.kind !== 'question') return []
   const node = displayNodes.value.find((item) => item.id === selected.value?.value.id); if (!node) return []

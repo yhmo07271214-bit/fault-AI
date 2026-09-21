@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { aggregateReviewTasks } from '../src/review/reviewTaskAggregator'
-import { checkReviewTaskCompletion } from '../src/editor/reviewCompletionCheck'
 import { resolveReviewTask } from '../src/editor/reviewResolution'
 import { validateFaultEditorDraft } from '../src/editor/faultEditorValidation'
 import { useFaultEditorSession } from '../src/editor/useFaultEditorSession'
@@ -35,23 +34,22 @@ test('resolving one grouped task removes all of its raw issues only', () => {
   assert.equal(value.isolationSteps[0].answer?.choices[1].reviewIssues.length, 1)
 })
 
-test('human-confirmable review resolves without an unrelated graph edit', () => {
+test('a user can explicitly complete a review without changing the graph', () => {
   const review = issue('BRANCH_CONDITION_AMBIGUOUS', 0)
   const value = draft([link({ reviewIssues: [review] })], [review])
   const task = aggregateReviewTasks(value)[0]
-  assert.equal(checkReviewTaskCompletion(task, value, value, validateFaultEditorDraft(value)).satisfied, true)
   resolveReviewTask(task, value)
   assert.equal(value.status, 'READY')
   assert.equal(aggregateReviewTasks(value).length, 0)
 })
 
-test('unresolved target remains disabled until a legal target exists', () => {
+test('an unresolved branch review can be completed while validation remains independent', () => {
   const review = issue('TARGET_UNRESOLVED', 0)
   const value = draft([link({ targetRefId: null, targetType: 'UNRESOLVED', reviewIssues: [review] })], [review])
   const task = aggregateReviewTasks(value)[0]
-  assert.equal(checkReviewTaskCompletion(task, value, value, validateFaultEditorDraft(value)).satisfied, false)
-  value.isolationSteps[0].answer!.choices[0].targetType = 'STEP'; value.isolationSteps[0].answer!.choices[0].targetRefId = 'FSTEP-S2'
-  assert.equal(checkReviewTaskCompletion(task, value, value, validateFaultEditorDraft(value)).satisfied, true)
+  resolveReviewTask(task, value)
+  assert.equal(aggregateReviewTasks(value).length, 0)
+  assert.equal(validateFaultEditorDraft(value).validForXml, false)
 })
 
 test('resolving an unmapped branch action removes only its linked unmapped item', () => {
@@ -72,15 +70,27 @@ test('review READY remains independent from editor validation', () => {
   assert.equal(validateFaultEditorDraft(value).validForXml, false)
 })
 
-test('cycle review stays disabled until the business cycle is removed', () => {
-  const review: FaultDraftReviewIssue = { ...issue('TOPOLOGY_CYCLE_NOT_SUPPORTED', null), sourceSemanticStepId: null }
-  const value = draft([link()], [review])
-  value.isolationSteps[1].question = { text: '回到开始？', sourceType: 'EXPLICIT_QUESTION', sourceRefs: [ref] }
-  value.isolationSteps[1].answer = { type: 'CHOICES', yesAnswer: null, noAnswer: null, choices: [link({ targetRefId: 'FSTEP-S1' })] }
+test('a deleted branch can still be manually completed from its retained diagnostic', () => {
+  const review = issue('TARGET_UNRESOLVED', 0)
+  const value = draft([link({ targetRefId: null, reviewIssues: [review] })], [review])
   const task = aggregateReviewTasks(value)[0]
-  assert.equal(checkReviewTaskCompletion(task, value, value, validateFaultEditorDraft(value)).satisfied, false)
-  value.isolationSteps[1].answer!.choices[0].targetRefId = null
-  assert.equal(checkReviewTaskCompletion(task, value, value, validateFaultEditorDraft(value)).satisfied, true)
+  // The graph mapper omits this disconnected edge, but the user can still close its AI review.
+  resolveReviewTask(task, value)
+  assert.equal(aggregateReviewTasks(value).length, 0)
+  assert.equal(value.status, 'READY')
+})
+
+test('choice index drift resolves the original issue without removing another branch review', () => {
+  const reviewed = issue('TARGET_UNRESOLVED', 1, '选择 B')
+  const other = issue('TARGET_UNRESOLVED', 2, '选择 C')
+  const value = draft([link(), link({ reviewIssues: [reviewed] }), link({ reviewIssues: [other] })], [reviewed, other])
+  const task = aggregateReviewTasks(value).find((item) => item.targetBranchKey === '1')!
+  value.isolationSteps[0].answer!.choices.splice(0, 1)
+  value.isolationSteps[0].answer!.choices[0].reviewIssues[0].branchIndex = null
+  resolveReviewTask(task, value)
+  const remaining = aggregateReviewTasks(value)
+  assert.equal(remaining.length, 1)
+  assert.equal(remaining[0].issues[0].relatedText, '选择 C')
 })
 
 test('review resolution participates in editor undo and redo history', () => {
@@ -91,4 +101,5 @@ test('review resolution participates in editor undo and redo history', () => {
   assert.equal(aggregateReviewTasks(session.workingDraft.value!).length, 0)
   session.undo(); assert.equal(aggregateReviewTasks(session.workingDraft.value!).length, 1)
   session.redo(); assert.equal(aggregateReviewTasks(session.workingDraft.value!).length, 0)
+  session.resetToOriginal(); assert.equal(aggregateReviewTasks(session.workingDraft.value!).length, 1)
 })

@@ -1,12 +1,18 @@
 import type { FaultAnswerLinkDraft, FaultDraftReviewIssue, FaultIsolationDraft, FaultUnmappedItem } from '../types/fault'
-import { getReviewGroupKey, reviewTaskRawIssueKey, type ReviewTask } from '../review/reviewTaskAggregator'
+import { reviewTaskRawIssueKey, type ReviewTask } from '../review/reviewTaskAggregator'
 
 export function resolveReviewTask(task: ReviewTask, draft: FaultIsolationDraft) {
+  const taskEvidenceKeys = new Set(task.sourceRefs.map(evidenceKey))
   const matches = (issue: FaultDraftReviewIssue, sourceStepId = issue.sourceSemanticStepId, branchIndex = issue.branchIndex) => {
     const rawKey = reviewTaskRawIssueKey(issue, sourceStepId, branchIndex)
     if (task.rawIssueKeys.includes(rawKey)) return true
-    // The backend can duplicate a locally-owned issue at the top level without a location.
-    return !issue.sourceSemanticStepId && issue.branchIndex === null && task.issues.some((candidate) => candidate.code === issue.code && candidate.message === issue.message && candidate.relatedText === issue.relatedText)
+    // Choice deletion may shift the owner index. Fall back only to the same
+    // diagnostic, semantic step and source evidence; this avoids deleting a
+    // similarly-coded review on another branch.
+    return task.issues.some((candidate) => !task.rawIssueKeys.includes(reviewTaskRawIssueKey(candidate, candidate.sourceSemanticStepId ?? task.sourceSemanticStepId, candidate.branchIndex))
+      && sameIssue(candidate, issue)
+      && sameSemanticStep(candidate.sourceSemanticStepId ?? task.sourceSemanticStepId, sourceStepId ?? task.sourceSemanticStepId)
+      && sameEvidence(candidate.sourceRefs, issue.sourceRefs, taskEvidenceKeys))
   }
   draft.reviewIssues = draft.reviewIssues.filter((issue) => !matches(issue))
   for (const step of draft.isolationSteps) {
@@ -16,6 +22,18 @@ export function resolveReviewTask(task: ReviewTask, draft: FaultIsolationDraft) 
   }
   draft.unmappedItems = draft.unmappedItems.filter((item) => !isTaskUnmappedItem(task, item))
   recomputeDraftReviewStatus(draft)
+}
+
+function sameIssue(left: FaultDraftReviewIssue, right: FaultDraftReviewIssue) {
+  return left.code === right.code && left.message === right.message && left.relatedText === right.relatedText
+}
+function sameSemanticStep(left: string | null | undefined, right: string | null | undefined) { return (left ?? null) === (right ?? null) }
+function evidenceKey(ref: { cellId: string; sourceText: string }) { return `${ref.cellId}|${ref.sourceText}` }
+function sameEvidence(left: FaultDraftReviewIssue['sourceRefs'], right: FaultDraftReviewIssue['sourceRefs'], taskKeys: Set<string>) {
+  const leftKeys = new Set(left.map(evidenceKey)); const rightKeys = new Set(right.map(evidenceKey))
+  if (!leftKeys.size && !rightKeys.size) return true
+  if (leftKeys.size !== rightKeys.size || [...leftKeys].some((key) => !rightKeys.has(key))) return false
+  return !taskKeys.size || [...rightKeys].some((key) => taskKeys.has(key))
 }
 
 export function recomputeDraftReviewStatus(draft: FaultIsolationDraft) {

@@ -3,9 +3,6 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { resolveFaultDraftNode, isFaultDraftNodeModified, type FaultNodeEditCommand } from '../../editor/faultDraftNodeResolver'
 import type { FaultEditorIdentityState } from '../../editor/faultEditorIdentity'
 import { aggregateReviewTasks, type ReviewTask } from '../../review/reviewTaskAggregator'
-import { getReviewResolutionPolicy } from '../../editor/reviewResolutionPolicy'
-import { checkReviewTaskCompletion } from '../../editor/reviewCompletionCheck'
-import { validateFaultEditorDraft } from '../../editor/faultEditorValidation'
 import type { Evidence, FaultIsolationDraft } from '../../types/fault'
 import type { FaultDraftGraphEdge, FaultDraftGraphNode } from '../../graph/faultDraftGraphMapper'
 import type { FaultGraphSelection } from './faultSelection'
@@ -34,10 +31,6 @@ const selectedDetails = computed(() => {
   return { heading: task?.title ?? (edge.label === 'Yes' || edge.label === 'No' ? edge.label : 'Choice'), lines: [task ? '类型：BRANCH' : null, task ? `状态：${task.status}` : `状态：${edge.reviewStatus}`, edge.sourceCondition ? `原始条件：${edge.sourceCondition}` : null, `目标：${target}`].filter(Boolean), content: task?.summary ?? target, issues: task?.issues ?? edge.reviewIssues, evidence: task?.sourceRefs ?? edge.sourceRefs, task }
 })
 const activeReviewTask = computed(() => props.reviewTask ?? selectedDetails.value?.task ?? null)
-const reviewPolicy = computed(() => activeReviewTask.value ? getReviewResolutionPolicy(activeReviewTask.value) : null)
-const reviewCompletion = computed(() => activeReviewTask.value && props.draft
-  ? checkReviewTaskCompletion(activeReviewTask.value, props.draft, props.originalDraft, validateFaultEditorDraft(props.draft))
-  : { satisfied: false, reason: '' })
 const editableNode = computed(() => {
   if (!props.editing || !props.draft || props.selection?.type !== 'node') return null
   const resolved = resolveFaultDraftNode(props.draft, props.selection.value.id, props.identities)
@@ -87,7 +80,7 @@ onUnmounted(() => emit('pendingChange', false))
 <template>
   <aside class="workspace-panel inspector-panel" aria-label="属性与复核" aria-live="polite">
     <header class="panel-heading"><div><h2>属性 / 复核</h2></div><span v-if="draft" class="review-count">待复核 {{ reviewTasks.length }}</span></header>
-    <section v-if="activeReviewTask" class="inspector-content review-resolution"><h3>{{ activeReviewTask.title }}</h3><p class="fault-detail-content">{{ activeReviewTask.summary }}</p><p class="fault-detail-line">复核状态：待处理</p><p class="fault-detail-line">{{ reviewPolicy?.label }}</p><button v-for="issue in activeReviewTask.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span></button><button v-if="activeReviewTask.sourceRefs.length" class="fault-evidence" type="button" @click="emit('highlight', activeReviewTask.sourceRefs)">定位 {{ activeReviewTask.sourceRefs.length }} 个来源</button><p v-if="reviewPolicy?.mode !== 'HUMAN_CONFIRMABLE'" class="review-completion-hint" :class="{ ready: reviewCompletion.satisfied }">{{ reviewCompletion.satisfied ? '问题已修正，可完成复核' : reviewCompletion.reason }}</p><button class="review-resolve-button" type="button" :disabled="!reviewCompletion.satisfied" @click="emit('resolveReview', activeReviewTask)">{{ reviewPolicy?.mode === 'HUMAN_CONFIRMABLE' ? '确认当前结果无误' : '完成复核' }}</button></section>
+    <section v-if="activeReviewTask" class="inspector-content review-resolution"><h3>{{ activeReviewTask.title }}</h3><p class="fault-detail-content">{{ activeReviewTask.summary }}</p><p class="fault-detail-line">复核状态：待处理</p><button v-for="issue in activeReviewTask.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span><span v-if="issue.relatedText">关联内容：{{ issue.relatedText }}</span></button><button v-if="activeReviewTask.sourceRefs.length" class="fault-evidence" type="button" @click="emit('highlight', activeReviewTask.sourceRefs)">定位 {{ activeReviewTask.sourceRefs.length }} 个来源</button><p class="review-completion-hint">如果已检查当前流程，并确认当前结果可接受，可完成该复核项。原关联对象已被校正或删除时，也可直接完成复核。</p><button class="review-resolve-button" type="button" @click="emit('resolveReview', activeReviewTask)">完成复核</button></section>
     <template v-if="editing && !selection && !activeReviewTask"><div class="inspector-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>请选择 Action、Question 或 End 进行编辑。</p></div></template>
     <template v-else-if="selectedMissingBusinessNode"><div class="inspector-empty"><span class="empty-mark" aria-hidden="true">!</span><p>当前节点已不存在，请重新选择。</p></div></template>
     <template v-else-if="editableNode && selectedDetails">
