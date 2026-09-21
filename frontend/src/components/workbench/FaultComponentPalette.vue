@@ -10,8 +10,8 @@ function start(event: DragEvent, kind: FaultComponentKind) {
 </script>
 
 <template>
-  <aside class="fault-component-palette" aria-label="流程组件">
-    <strong>组件</strong><span>拖入画布</span>
+  <aside class="fault-component-palette" aria-label="校正组件">
+    <strong>校正组件</strong><span>拖入画布</span>
     <button v-for="item in ([['action', 'Action'], ['question', 'Question'], ['end', 'End']] as const)" :key="item[0]" type="button" draggable="true" @dragstart="start($event, item[0])">{{ item[1] }}</button>
   </aside>
 </template>

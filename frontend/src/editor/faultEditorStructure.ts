@@ -24,7 +24,7 @@ export function addFaultComponent(draft: FaultIsolationDraft, identities: FaultE
   const step = target ?? createManualStep(draft, identities)
   if (step.question) return { error: '一个 isolationStep 只能包含一个 Question。' }
   const editorId = allocateEditorId(identities, 'question')
-  step.question = emptyQuestion(); step.answer = null; identities.stepQuestionIds[step.id] = editorId
+    step.question = emptyQuestion(); step.answer = null; identities.stepQuestionIds[step.id] = editorId; identities.questionBranchIds[editorId] = []
   const nodeId = `Q::${editorId}`; if (!target) placements.initialNodePositions[nodeId] = drop.point
   return { nodeId }
 }
@@ -37,7 +37,7 @@ export function deleteFaultComponent(draft: FaultIsolationDraft, identities: Fau
   }
   if (nodeId.startsWith('Q::')) {
     const editorId = nodeId.slice(3); const step = draft.isolationSteps.find((item) => identities.stepQuestionIds[item.id] === editorId); if (!step || !step.question) return { error: '当前 Question 已不存在。' }
-    step.question = null; step.answer = null; delete identities.stepQuestionIds[step.id]; delete placements.initialNodePositions[nodeId]
+    step.question = null; step.answer = null; delete identities.questionBranchIds[editorId]; delete identities.stepQuestionIds[step.id]; delete placements.initialNodePositions[nodeId]
     cleanupInternalEmptySteps(draft, identities, placements); return {}
   }
   if (nodeId.startsWith('END::')) {
@@ -59,7 +59,7 @@ export function cleanupInternalEmptySteps(draft: FaultIsolationDraft, identities
   removable.forEach((step) => {
     for (const actionId of identities.stepActionIds[step.id] ?? []) delete placements.initialNodePositions[`ACT::${actionId}`]
     const questionId = identities.stepQuestionIds[step.id]; if (questionId) delete placements.initialNodePositions[`Q::${questionId}`]
-    delete identities.stepActionIds[step.id]; delete identities.stepQuestionIds[step.id]
+    delete identities.stepActionIds[step.id]; if (questionId) delete identities.questionBranchIds[questionId]; delete identities.stepQuestionIds[step.id]
   })
   draft.isolationSteps = draft.isolationSteps.filter((step) => !removedIds.has(step.id))
 }

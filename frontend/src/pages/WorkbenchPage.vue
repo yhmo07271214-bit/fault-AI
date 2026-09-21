@@ -13,6 +13,7 @@ import { useFaultEditorSession } from '../editor/useFaultEditorSession'
 import { applyFaultNodeEdit, type FaultNodeEditCommand } from '../editor/faultDraftNodeResolver'
 import { addFaultComponent, deleteFaultComponent, type FaultComponentDrop } from '../editor/faultEditorStructure'
 import { validateFaultEditorDraft } from '../editor/faultEditorValidation'
+import { addChoice, connectBranch, disconnectBranch, removeChoice, resolveBranch, setQuestionAnswerType, updateChoiceText, type BranchTarget, type EditorAnswerType } from '../editor/faultEditorBranches'
 import type { Evidence, FaultXmlCompileResponse, FaultXmlGenerationStatus, ParsedDocument, RecognitionFrontendTiming, RecognitionResponse, VisionRecognitionResponse, VisionSourceRegion } from '../types/fault'
 import type { FaultGraphSelection } from '../components/workbench/faultSelection'
 
@@ -196,6 +197,43 @@ function deleteSelectedNode(nodeId: string) {
   editorSession.applyStructureChange('删除组件', (snapshot) => { structureError = deleteFaultComponent(snapshot.draft, snapshot.identities, snapshot.placements, nodeId).error })
   if (structureError) window.alert(structureError)
 }
+function setAnswerType(questionEditorId: string, type: EditorAnswerType) {
+  const current = activeFaultDraft.value?.isolationSteps.find((step) => editorSession.identities.value.stepQuestionIds[step.id] === questionEditorId)?.answer
+  const connected = current?.type === 'YES_NO' ? [current.yesAnswer, current.noAnswer].some((link) => Boolean(link?.targetRefId)) : current?.choices.some((link) => Boolean(link.targetRefId))
+  if (current && current.type !== type && connected && !window.confirm('切换回答类型将清除当前回答分支及连接，是否继续？')) return
+  let message: string | undefined; editorSession.applyStructureChange('设置回答类型', (snapshot) => { message = setQuestionAnswerType(snapshot.draft, snapshot.identities, questionEditorId, type).error })
+  if (message) window.alert(message)
+}
+function addQuestionChoice(questionEditorId: string) { editorSession.applyStructureChange('添加 Choice', (snapshot) => { const result = addChoice(snapshot.draft, snapshot.identities, questionEditorId); if (result.error) window.alert(result.error) }) }
+function updateBranchChoice(branchId: string, text: string) { editorSession.applyStructureChange('修改 Choice', (snapshot) => { const result = updateChoiceText(snapshot.draft, snapshot.identities, branchId, text); if (result.error) window.alert(result.error) }) }
+function removeBranchChoice(branchId: string) { editorSession.applyStructureChange('删除 Choice', (snapshot) => { const result = removeChoice(snapshot.draft, snapshot.identities, branchId); if (result.error) window.alert(result.error) }) }
+function connectQuestionBranch(payload: { branchId: string; target: BranchTarget }) {
+  let message: string | undefined; editorSession.applyStructureChange('连接分支', (snapshot) => { message = connectBranch(snapshot.draft, snapshot.identities, payload.branchId, payload.target).error })
+  if (message) { window.alert(message); return }
+  autoSelectNodeId.value = `EDGE::BRANCH::${payload.branchId}`; autoSelectRevision.value += 1
+}
+function disconnectQuestionBranch(branchId: string) {
+  const draft = activeFaultDraft.value; if (!draft) return
+  const resolved = resolveBranch(draft, editorSession.identities.value, branchId)
+  if (!resolved) { window.alert('当前分支已不存在。'); return }
+  let message: string | undefined
+  const changed = editorSession.applyStructureChange('删除连线', (snapshot) => { message = disconnectBranch(snapshot.draft, snapshot.identities, branchId).error })
+  if (message) { window.alert(message); return }
+  if (changed) { autoSelectNodeId.value = `Q::${resolved.questionEditorId}`; autoSelectRevision.value += 1 }
+}
+function reconnectQuestionBranch(branchId: string) {
+  const draft = activeFaultDraft.value; if (!draft) return
+  const resolved = resolveBranch(draft, editorSession.identities.value, branchId)
+  if (!resolved) { window.alert('当前分支已不存在。'); return }
+  autoSelectNodeId.value = `Q::${resolved.questionEditorId}`; autoSelectRevision.value += 1
+}
+function deleteGraphSelection(selection: FaultGraphSelection) {
+  if (selection.type === 'edge') {
+    if (selection.value.kind === 'branch' && selection.value.branchId) disconnectQuestionBranch(selection.value.branchId)
+    return
+  }
+  if (selection.value.kind === 'action' || selection.value.kind === 'question' || selection.value.kind === 'end') deleteSelectedNode(selection.value.id)
+}
 function requestExitEdit() { if (confirmDiscardPendingPropertyEdit()) editorSession.exitEdit() }
 function requestUndo() { if (confirmDiscardPendingPropertyEdit()) editorSession.undo() }
 function requestRedo() { if (confirmDiscardPendingPropertyEdit()) editorSession.redo() }
@@ -222,13 +260,13 @@ onUnmounted(() => { stopTimer(); if (imageUrl.value) URL.revokeObjectURL(imageUr
       <SourcePanel :document="parsedDocument" :highlighted-cell-ids="highlightedCellIds" :image-url="imageUrl" :highlighted-regions="highlightedRegions" :focus-region="focusRegion" @clear-highlights="clearHighlights" />
       <section class="workspace-panel flow-canvas-panel" aria-label="标准 Fault 流程图主画布">
         <header class="panel-heading"><div><h2>标准 Fault 流程图</h2></div><span v-if="activeFaultDraft" class="flow-status" :class="activeFaultDraft.status.toLowerCase()">{{ activeFaultDraft.status }}</span></header>
-        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :identities="editorSession.identities.value" :placements="editorSession.placements.value" :editor-validation="editorValidation" :selection="selectedGraphItem" :selection-revision="selectionRevision" :auto-select-node-id="autoSelectNodeId" :auto-select-revision="autoSelectRevision" :session-key="editorSession.sessionKey.value" :editing="editorSession.isEditing.value" :dirty="editorSession.dirty.value" :can-undo="editorSession.canUndo.value" :can-redo="editorSession.canRedo.value" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="onGraphSelection" @component-drop="addComponent" @canvas-rendered="recordCanvasRendered" @enter-edit="editorSession.enterEdit" @exit-edit="requestExitEdit" @undo="requestUndo" @redo="requestRedo" @reset-draft="resetEditorDraft" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
+        <StandardFaultGraphView v-if="activeFaultDraft" :draft="activeFaultDraft" :identities="editorSession.identities.value" :placements="editorSession.placements.value" :editor-validation="editorValidation" :selection="selectedGraphItem" :selection-revision="selectionRevision" :auto-select-node-id="autoSelectNodeId" :auto-select-revision="autoSelectRevision" :session-key="editorSession.sessionKey.value" :editing="editorSession.isEditing.value" :dirty="editorSession.dirty.value" :can-undo="editorSession.canUndo.value" :can-redo="editorSession.canRedo.value" :xml-status="xmlGenerationStatus" :xml-generating="xmlGenerating" @highlight="highlightEvidence" @selection-change="onGraphSelection" @component-drop="addComponent" @branch-connect="connectQuestionBranch" @delete-selection="deleteGraphSelection" @canvas-rendered="recordCanvasRendered" @enter-edit="editorSession.enterEdit" @exit-edit="requestExitEdit" @undo="requestUndo" @redo="requestRedo" @reset-draft="resetEditorDraft" @generate-xml="generateFinalXml" @view-xml="xmlDrawerOpen = true" />
         <div v-else-if="recognizing" class="canvas-loading"><span class="status-spinner" aria-hidden="true" /><strong>{{ sourceMode === 'image' ? '正在理解流程图并构建标准流程' : '正在识别并构建故障关系' }}</strong><p>当前后端为同步识别请求，完成后将在此展示标准 Fault 流程。</p><div class="canvas-skeleton" aria-hidden="true"><i /><i /><i /></div></div>
         <div v-else-if="visionRecognition" class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">!</span><p>图片 Vision 语义未能生成标准 Fault 流程图。</p></div>
         <div v-else-if="recognition?.faultIsolationDraftStatus === 'FAILED'" class="canvas-error"><span class="empty-mark" aria-hidden="true">!</span><strong>标准 Fault 流程图无法生成</strong><p>{{ recognition.faultIsolationDraftIssues.join('；') }}</p></div>
         <div v-else class="empty-state canvas-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>上传资料并开始识别后，标准 Fault 流程将在此生成。</p></div>
       </section>
-      <FaultInspectorPanel :draft="activeFaultDraft" :original-draft="editorSession.originalDraft.value" :identities="editorSession.identities.value" :selection="selectedGraphItem" :editing="editorSession.isEditing.value" @highlight="highlightEvidence" @apply-node-edit="applyNodeEdit" @delete-node="deleteSelectedNode" @pending-change="pendingPropertyEdit = $event" />
+      <FaultInspectorPanel :draft="activeFaultDraft" :original-draft="editorSession.originalDraft.value" :identities="editorSession.identities.value" :selection="selectedGraphItem" :editing="editorSession.isEditing.value" @highlight="highlightEvidence" @apply-node-edit="applyNodeEdit" @delete-node="deleteSelectedNode" @set-answer-type="setAnswerType" @add-choice="addQuestionChoice" @update-choice="updateBranchChoice" @remove-choice="removeBranchChoice" @disconnect-branch="disconnectQuestionBranch" @reconnect-branch="reconnectQuestionBranch" @pending-change="pendingPropertyEdit = $event" />
     </section>
     <TechnicalDetailsPanel :recognition="recognition" :vision-recognition="visionRecognition" :frontend-timing="frontendTiming" @highlight="highlightEvidence" @highlight-regions="highlightRegions" @expanded-change="technicalDetailsExpanded = $event" />
     <FinalFaultXmlDrawer :open="xmlDrawerOpen" :result="xmlResult" :source-file-name="parsedDocument?.fileName ?? selectedFile?.name ?? null" @close="xmlDrawerOpen = false" />

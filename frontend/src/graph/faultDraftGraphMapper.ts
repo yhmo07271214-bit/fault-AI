@@ -35,6 +35,7 @@ export interface FaultDraftGraphNode {
   actionIndex?: number
   questionEditorId?: string
   endId?: string
+  isStepEntry?: boolean
   x: number
   y: number
   level: number
@@ -56,6 +57,7 @@ export interface FaultDraftGraphEdge {
   /** Stable branch metadata for external layout/ports; it is display-only. */
   branchOrder?: number
   branchKey?: string
+  branchId?: string
   sourceStepId?: string
   /** Visible, display-only anchors. They intentionally differ from hidden ELK ports. */
   sourceAnchor?: FaultVisualAnchor
@@ -142,14 +144,16 @@ export function mapFaultDraftToGraphWithTiming(draft: FaultIsolationDraft, ident
 
   // Phase B: all reference edges are built only after the registry is complete.
   for (const step of draft.isolationSteps) {
-    const questionId = step.question ? `Q::${identities?.stepQuestionIds[step.id] ?? step.id}` : null
+    const questionEditorId = identities?.stepQuestionIds[step.id] ?? step.id
+    const questionId = step.question ? `Q::${questionEditorId}` : null
+    const branchIds = identities?.questionBranchIds[questionEditorId] ?? []
     if (!step.answer || !questionId) continue
     if (step.answer.type === 'YES_NO') {
-      addBranch(step, questionId, 'YES', 'Yes', 0, step.answer.yesAnswer, nodes, edges, firstComponentByStep)
-      addBranch(step, questionId, 'NO', 'No', 1, step.answer.noAnswer, nodes, edges, firstComponentByStep)
+      addBranch(step, questionId, branchIds[0] ?? `${step.id}::YES`, 'YES', 'Yes', 0, step.answer.yesAnswer, nodes, edges, firstComponentByStep)
+      addBranch(step, questionId, branchIds[1] ?? `${step.id}::NO`, 'NO', 'No', 1, step.answer.noAnswer, nodes, edges, firstComponentByStep)
     } else {
       step.answer.choices.forEach((choice, index) => addBranch(
-        step, questionId, `CHOICE::${index}`, choice.sourceCondition || '选项待确认', index, choice, nodes, edges, firstComponentByStep,
+        step, questionId, branchIds[index] ?? `${step.id}::CHOICE::${index}`, `CHOICE::${index}`, choice.sourceCondition || '选项待确认', index, choice, nodes, edges, firstComponentByStep,
       ))
     }
   }
@@ -188,7 +192,7 @@ function ensureStepComponents(
     const id = `ACT::${actionEditorId}`
     if (!nodes.has(id)) nodes.set(id, {
       id, kind: 'action', title: 'Action', detail: action.text, belongToStepId: step.id,
-      sourceRefs: action.sourceRefs, reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, actionEditorId, actionIndex: index,
+      sourceRefs: action.sourceRefs, reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, actionEditorId, actionIndex: index, isStepEntry: index === 0,
     })
     return id
   })
@@ -198,7 +202,7 @@ function ensureStepComponents(
   if (question && questionId && !nodes.has(questionId)) nodes.set(questionId, {
     id: questionId, kind: 'question', title: 'Question', detail: question.text ?? '未填写问题',
     belongToStepId: step.id, sourceRefs: question.sourceRefs,
-    reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, sourceType: question.sourceType, questionEditorId,
+    reviewStatus: nodeReviewStatus, reviewIssues: nodeIssues, sourceType: question.sourceType, questionEditorId, isStepEntry: actionIds.length === 0,
   })
 
   // A reference to a Step always resolves through this single, stable component.
@@ -221,6 +225,7 @@ function internalEdge(step: IsolationStepDraft, fromIndex: number, toIndex: numb
 function addBranch(
   step: IsolationStepDraft,
   from: string,
+  branchId: string,
   branchKey: string,
   label: string,
   branchOrder: number,
@@ -246,8 +251,8 @@ function addBranch(
   if (!to || !nodes.has(to)) return
   const reviewIssues = uniqueIssues(branch.reviewIssues)
   edges.push({
-    id: `EDGE::BRANCH::${step.id}::${branchKey}`, kind: 'branch', from, to, label, sourceCondition: branch.sourceCondition,
-    branchOrder, branchKey, sourceStepId: step.id,
+    id: `EDGE::BRANCH::${branchId}`, kind: 'branch', from, to, label, sourceCondition: branch.sourceCondition,
+    branchId, branchOrder, branchKey, sourceStepId: step.id,
     sourceRefs: branch.sourceRefs,
     reviewStatus: reviewIssues.length || branch.reviewStatus === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' : 'READY',
     reviewIssues,
