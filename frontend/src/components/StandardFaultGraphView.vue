@@ -22,8 +22,8 @@ const MIN_ZOOM = .35
 const MAX_ZOOM = 1.8
 const FIT_PADDING = 48
 const DISPLAY_BOUNDS_PADDING = 64
-const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; identities?: FaultEditorIdentityState; placements?: FaultEditorPlacementState; editorValidation?: EditorValidationResult; selection?: FaultGraphSelection | null; selectionRevision?: number; autoSelectNodeId?: string | null; autoSelectRevision?: number; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { identities: undefined, placements: undefined, editorValidation: undefined, selection: null, selectionRevision: 0, autoSelectNodeId: null, autoSelectRevision: 0, sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; componentDrop: [drop: FaultComponentDrop]; branchConnect: [payload: { branchId: string; target: BranchTarget }]; deleteSelection: [selection: FaultGraphSelection]; enterEdit: []; exitEdit: []; undo: []; redo: []; resetDraft: []; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft; identities?: FaultEditorIdentityState; placements?: FaultEditorPlacementState; editorValidation?: EditorValidationResult; selection?: FaultGraphSelection | null; selectionRevision?: number; autoSelectNodeId?: string | null; autoSelectRevision?: number; reviewFocusTask?: ReviewTask | null; reviewFocusRevision?: number; sessionKey?: number; editing?: boolean; dirty?: boolean; canUndo?: boolean; canRedo?: boolean; xmlStatus?: FaultXmlGenerationStatus; xmlGenerating?: boolean; xmlEnabled?: boolean }>(), { identities: undefined, placements: undefined, editorValidation: undefined, selection: null, selectionRevision: 0, autoSelectNodeId: null, autoSelectRevision: 0, reviewFocusTask: null, reviewFocusRevision: 0, sessionKey: 0, editing: false, dirty: false, canUndo: false, canRedo: false, xmlStatus: 'NOT_GENERATED', xmlGenerating: false, xmlEnabled: true })
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; selectionChange: [selection: FaultGraphSelection | null]; reviewSelected: [task: ReviewTask]; componentDrop: [drop: FaultComponentDrop]; branchConnect: [payload: { branchId: string; target: BranchTarget }]; deleteSelection: [selection: FaultGraphSelection]; enterEdit: []; exitEdit: []; undo: []; redo: []; resetDraft: []; generateXml: []; viewXml: []; canvasRendered: [timing: { graphMappingMs: number; graphLayoutMs: number }] }>()
 const graphPerformance = ref({ graphMappingMs: 0, graphLayoutMs: 0 })
 const graph = ref<FaultDraftGraph>(mapFaultDraftToGraphWithTiming(props.draft, props.identities).graph)
 const layoutLoading = ref(false)
@@ -53,7 +53,7 @@ const displayEdges = computed(() => graph.value.edges.map((edge) => {
 const displayEdgesById = computed(() => new Map(displayEdges.value.map((edge) => [edge.id, edge])))
 const zoomPercent = computed(() => `${Math.round(viewport.value.zoom * 100)}%`)
 const activeReviewLabel = computed(() => activeReviewIndex.value >= 0 ? `${activeReviewIndex.value + 1} / ${reviewTasks.value.length}` : `0 / ${reviewTasks.value.length}`)
-const canGenerateXml = computed(() => props.draft.status === 'READY' && reviewTasks.value.length === 0 && (props.editorValidation?.validForXml ?? true))
+const canGenerateXml = computed(() => reviewTasks.value.length === 0 && (props.editorValidation?.validForXml ?? true))
 const xmlButtonTitle = computed(() => canGenerateXml.value ? '确认标准 Fault 流程图无误后生成最终 XML。' : props.editorValidation && !props.editorValidation.validForXml ? '当前流程存在未完成结构，请完善后再生成 XML。' : `当前仍有 ${reviewTasks.value.length} 项待复核，请先完成流程确认。`)
 const branchHandles = computed(() => {
   if (!props.editing || selected.value?.type !== 'node' || selected.value.value.kind !== 'question') return []
@@ -228,6 +228,7 @@ function reviewSelection(task: ReviewTask): FaultGraphSelection | null {
     const edge = graph.value.edges.find((item) => item.kind === 'branch' && item.sourceStepId === task.targetStepId && item.branchKey === key)
     return edge ? { type: 'edge', value: edge } : null
   }
+  if (!task.targetStepId) return null
   const node = displayNodes.value.find((item) => item.id === `Q::${task.targetStepId}`) ?? displayNodes.value.find((item) => item.belongToStepId === task.targetStepId)
   return node ? { type: 'node', value: node } : null
 }
@@ -244,8 +245,10 @@ function focusSelection(selection: FaultGraphSelection) {
 }
 function selectReview(index: number) {
   const task = reviewTasks.value[index]; if (!task) return
-  activeReviewIndex.value = index; const selection = reviewSelection(task); if (!selection) return
-  selected.value = selection; emit('selectionChange', selection); emit('highlight', task.sourceRefs); focusSelection(selection); reviewListOpen.value = false
+  activeReviewIndex.value = index; const selection = reviewSelection(task)
+  if (selection) { selected.value = selection; emit('selectionChange', selection); focusSelection(selection) }
+  else { selected.value = null; emit('selectionChange', null) }
+  emit('reviewSelected', task); emit('highlight', task.sourceRefs); reviewListOpen.value = false
 }
 function navigateReview(direction: number) {
   if (!reviewTasks.value.length) return
@@ -270,6 +273,10 @@ watch(() => props.placements?.initialNodePositions, (positions) => {
   layoutOverrides.value = { ...positions, ...layoutOverrides.value }
 }, { immediate: true })
 watch([() => props.autoSelectNodeId, () => props.autoSelectRevision], autoSelectCreatedNode)
+watch([() => props.reviewFocusTask, () => props.reviewFocusRevision], () => {
+  const index = props.reviewFocusTask ? reviewTasks.value.findIndex((task) => task.id === props.reviewFocusTask?.id) : -1
+  if (index >= 0) selectReview(index)
+})
 watch(() => props.sessionKey, (sessionKey) => {
   activeSessionKey = sessionKey
   sessionInitialDraft = props.draft
@@ -304,9 +311,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyboardShortcut))
 <template>
   <section class="standard-fault-view">
     <div class="fault-canvas-toolbar">
-      <p class="fault-summary">标准 Fault 流程已生成 · <strong>{{ draft.status }}</strong><span>Action: {{ visibleComponentCounts.action }} · Question: {{ visibleComponentCounts.question }} · End: {{ visibleComponentCounts.end }} · 分支: {{ visibleComponentCounts.branch }} · 待复核: {{ reviewTasks.length }}</span></p>
+      <p class="fault-summary">标准 Fault 流程已生成 · <strong>{{ draft.status }}</strong><span>Action: {{ visibleComponentCounts.action }} · Question: {{ visibleComponentCounts.question }} · End: {{ visibleComponentCounts.end }} · 分支: {{ visibleComponentCounts.branch }} · {{ reviewTasks.length ? `待复核：${reviewTasks.length}` : '复核已完成' }}<template v-if="editorValidation && !editorValidation.validForXml"> · 结构待完善：{{ editorValidation.issues.length }}</template></span></p>
       <div class="fault-view-actions" aria-label="画布视图工具"><button type="button" @click="fitView">适应画布</button><button type="button" @click="actualSize">实际大小</button><button type="button" aria-label="缩小" @click="adjustZoom(-.1)">−</button><output>{{ zoomPercent }}</output><button type="button" aria-label="放大" @click="adjustZoom(.1)">+</button><button type="button" @click="autoLayout">自动布局</button><button type="button" @click="toggleEditing">{{ editing ? '完成校正' : '校正结果' }}</button><template v-if="editing"><span v-if="dirty" class="editor-dirty-status">已人工校正</span><button type="button" :disabled="!canUndo" @click="emit('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="emit('redo')">重做</button><button type="button" :disabled="!dirty" @click="emit('resetDraft')">恢复识别结果</button></template><template v-if="xmlEnabled"><span v-if="xmlStatus === 'GENERATED'" class="xml-ready-status">✓ XML 已生成</span><span v-else-if="xmlStatus === 'STALE'" class="editor-dirty-status">XML 待重新生成</span><button class="xml-output-action" :class="{ generated: xmlStatus === 'GENERATED' }" type="button" :disabled="xmlGenerating || (xmlStatus !== 'GENERATED' && !canGenerateXml)" :title="xmlGenerating ? '正在生成最终 XML…' : xmlButtonTitle" @click="xmlStatus === 'GENERATED' ? emit('viewXml') : emit('generateXml')">{{ xmlGenerating ? '生成中…' : xmlStatus === 'GENERATED' ? '查看最终 XML' : '生成最终 XML' }}</button></template></div>
-      <div v-if="reviewTasks.length" class="review-navigation"><button type="button" class="review-trigger" @click="reviewListOpen = !reviewListOpen">待复核 {{ reviewTasks.length }}</button><button type="button" aria-label="上一项复核任务" @click="navigateReview(-1)">‹</button><span>{{ activeReviewLabel }}</span><button type="button" aria-label="下一项复核任务" @click="navigateReview(1)">›</button><div v-if="reviewListOpen" class="review-popover"><strong>待复核任务</strong><button v-for="(task, index) in reviewTasks" :key="task.id" type="button" :class="{ active: activeReviewIndex === index }" @click="selectReview(index)"><b>{{ index + 1 }}. {{ task.targetType === 'BRANCH' ? '分支' : '步骤' }}</b><span>{{ task.summary }}</span></button></div></div>
+      <div v-if="reviewTasks.length" class="review-navigation"><button type="button" class="review-trigger" @click="reviewListOpen = !reviewListOpen">待复核 {{ reviewTasks.length }}</button><button type="button" aria-label="上一项复核任务" @click="navigateReview(-1)">‹</button><span>{{ activeReviewLabel }}</span><button type="button" aria-label="下一项复核任务" @click="navigateReview(1)">›</button><div v-if="reviewListOpen" class="review-popover"><strong>待复核任务</strong><button v-for="(task, index) in reviewTasks" :key="task.id" type="button" :class="{ active: activeReviewIndex === index }" @click="selectReview(index)"><b>{{ index + 1 }}. {{ task.targetType === 'BRANCH' ? '分支' : task.targetType === 'STEP' ? '步骤' : '流程' }}</b><span>{{ task.summary }}</span></button></div></div>
     </div>
     <FaultComponentPalette v-if="editing" />
     <div ref="viewportElement" class="fault-graph-wrap fault-canvas" @dragover="allowComponentDrop" @drop="onComponentDrop" @wheel="onWheel" @pointerdown="startPan" @pointermove="movePointer" @pointerup="finishPointer" @pointercancel="stopPointer">

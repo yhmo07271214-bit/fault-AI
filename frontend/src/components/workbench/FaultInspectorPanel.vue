@@ -2,14 +2,17 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { resolveFaultDraftNode, isFaultDraftNodeModified, type FaultNodeEditCommand } from '../../editor/faultDraftNodeResolver'
 import type { FaultEditorIdentityState } from '../../editor/faultEditorIdentity'
-import { aggregateReviewTasks } from '../../review/reviewTaskAggregator'
+import { aggregateReviewTasks, type ReviewTask } from '../../review/reviewTaskAggregator'
+import { getReviewResolutionPolicy } from '../../editor/reviewResolutionPolicy'
+import { checkReviewTaskCompletion } from '../../editor/reviewCompletionCheck'
+import { validateFaultEditorDraft } from '../../editor/faultEditorValidation'
 import type { Evidence, FaultIsolationDraft } from '../../types/fault'
 import type { FaultDraftGraphEdge, FaultDraftGraphNode } from '../../graph/faultDraftGraphMapper'
 import type { FaultGraphSelection } from './faultSelection'
 import { resolveBranch, resolveBranchTargetDisplay } from '../../editor/faultEditorBranches'
 
-const props = withDefaults(defineProps<{ draft: FaultIsolationDraft | null; originalDraft?: FaultIsolationDraft | null; identities?: FaultEditorIdentityState; selection: FaultGraphSelection | null; editing?: boolean }>(), { originalDraft: null, identities: undefined, editing: false })
-const emit = defineEmits<{ highlight: [evidence: Evidence[]]; applyNodeEdit: [command: FaultNodeEditCommand]; deleteNode: [nodeId: string]; setAnswerType: [questionId: string, type: 'YES_NO' | 'CHOICES']; addChoice: [questionId: string]; updateChoice: [branchId: string, text: string]; removeChoice: [branchId: string]; disconnectBranch: [branchId: string]; reconnectBranch: [branchId: string]; pendingChange: [dirty: boolean] }>()
+const props = withDefaults(defineProps<{ draft: FaultIsolationDraft | null; originalDraft?: FaultIsolationDraft | null; identities?: FaultEditorIdentityState; selection: FaultGraphSelection | null; reviewTask?: ReviewTask | null; editing?: boolean }>(), { originalDraft: null, identities: undefined, reviewTask: null, editing: false })
+const emit = defineEmits<{ highlight: [evidence: Evidence[]]; applyNodeEdit: [command: FaultNodeEditCommand]; deleteNode: [nodeId: string]; setAnswerType: [questionId: string, type: 'YES_NO' | 'CHOICES']; addChoice: [questionId: string]; updateChoice: [branchId: string, text: string]; removeChoice: [branchId: string]; disconnectBranch: [branchId: string]; reconnectBranch: [branchId: string]; resolveReview: [task: ReviewTask]; pendingChange: [dirty: boolean] }>()
 const reviewTasks = computed(() => props.draft ? aggregateReviewTasks(props.draft) : [])
 const actionText = ref(''); const questionText = ref(''); const endHeading = ref(''); const endActionTexts = ref<string[]>([])
 
@@ -30,6 +33,11 @@ const selectedDetails = computed(() => {
   const target = branch && props.draft ? resolveBranchTargetDisplay(props.draft, branch.link) : '已连接目标'
   return { heading: task?.title ?? (edge.label === 'Yes' || edge.label === 'No' ? edge.label : 'Choice'), lines: [task ? '类型：BRANCH' : null, task ? `状态：${task.status}` : `状态：${edge.reviewStatus}`, edge.sourceCondition ? `原始条件：${edge.sourceCondition}` : null, `目标：${target}`].filter(Boolean), content: task?.summary ?? target, issues: task?.issues ?? edge.reviewIssues, evidence: task?.sourceRefs ?? edge.sourceRefs, task }
 })
+const activeReviewTask = computed(() => props.reviewTask ?? selectedDetails.value?.task ?? null)
+const reviewPolicy = computed(() => activeReviewTask.value ? getReviewResolutionPolicy(activeReviewTask.value) : null)
+const reviewCompletion = computed(() => activeReviewTask.value && props.draft
+  ? checkReviewTaskCompletion(activeReviewTask.value, props.draft, props.originalDraft, validateFaultEditorDraft(props.draft))
+  : { satisfied: false, reason: '' })
 const editableNode = computed(() => {
   if (!props.editing || !props.draft || props.selection?.type !== 'node') return null
   const resolved = resolveFaultDraftNode(props.draft, props.selection.value.id, props.identities)
@@ -79,7 +87,8 @@ onUnmounted(() => emit('pendingChange', false))
 <template>
   <aside class="workspace-panel inspector-panel" aria-label="属性与复核" aria-live="polite">
     <header class="panel-heading"><div><h2>属性 / 复核</h2></div><span v-if="draft" class="review-count">待复核 {{ reviewTasks.length }}</span></header>
-    <template v-if="editing && !selection"><div class="inspector-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>请选择 Action、Question 或 End 进行编辑。</p></div></template>
+    <section v-if="activeReviewTask" class="inspector-content review-resolution"><h3>{{ activeReviewTask.title }}</h3><p class="fault-detail-content">{{ activeReviewTask.summary }}</p><p class="fault-detail-line">复核状态：待处理</p><p class="fault-detail-line">{{ reviewPolicy?.label }}</p><button v-for="issue in activeReviewTask.issues" :key="`${issue.code}-${issue.message}`" class="fault-detail-issue" type="button" @click="emit('highlight', issue.sourceRefs)"><strong>{{ issue.code }}</strong><span>{{ issue.message }}</span></button><button v-if="activeReviewTask.sourceRefs.length" class="fault-evidence" type="button" @click="emit('highlight', activeReviewTask.sourceRefs)">定位 {{ activeReviewTask.sourceRefs.length }} 个来源</button><p v-if="reviewPolicy?.mode !== 'HUMAN_CONFIRMABLE'" class="review-completion-hint" :class="{ ready: reviewCompletion.satisfied }">{{ reviewCompletion.satisfied ? '问题已修正，可完成复核' : reviewCompletion.reason }}</p><button class="review-resolve-button" type="button" :disabled="!reviewCompletion.satisfied" @click="emit('resolveReview', activeReviewTask)">{{ reviewPolicy?.mode === 'HUMAN_CONFIRMABLE' ? '确认当前结果无误' : '完成复核' }}</button></section>
+    <template v-if="editing && !selection && !activeReviewTask"><div class="inspector-empty"><span class="empty-mark" aria-hidden="true">◇</span><p>请选择 Action、Question 或 End 进行编辑。</p></div></template>
     <template v-else-if="selectedMissingBusinessNode"><div class="inspector-empty"><span class="empty-mark" aria-hidden="true">!</span><p>当前节点已不存在，请重新选择。</p></div></template>
     <template v-else-if="editableNode && selectedDetails">
       <form class="inspector-content inspector-editor" @submit.prevent="apply">
@@ -114,4 +123,5 @@ onUnmounted(() => emit('pendingChange', false))
 .end-action-add, .end-action-remove { justify-self: start; padding: 4px 6px; border: 1px solid #93c5fd; border-radius: 4px; cursor: pointer; font: inherit; font-size: .72rem; }
 .answer-type { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 7px; border: 1px solid #dbeafe; border-radius: 5px; }.answer-type legend { width: 100%; color: #475569; font-size: .75rem; }.answer-type button { padding: 4px 7px; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 4px; background: #fff; cursor: pointer; font: inherit; font-size: .73rem; }.answer-type button.active { color: #fff; border-color: #2563eb; background: #2563eb; }
 .inspector-editor-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.review-resolution { display: grid; gap: 8px; border-bottom: 1px solid #dbeafe; }.review-resolution h3 { margin: 0; }.review-completion-hint { margin: 0; color: #b45309; font-size: .78rem; }.review-completion-hint.ready { color: #047857; }.review-resolve-button { justify-self: start; padding: 6px 9px; color: #fff; border: 1px solid #2563eb; border-radius: 5px; background: #2563eb; cursor: pointer; font: inherit; font-weight: 700; }.review-resolve-button:disabled { color: #64748b; border-color: #cbd5e1; background: #e2e8f0; cursor: not-allowed; }
 </style>
