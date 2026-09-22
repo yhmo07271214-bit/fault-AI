@@ -28,6 +28,7 @@ public class AiSemanticRecognitionService {
     private final TopologyFingerprint topologyFingerprint;
     private final CanonicalFaultFlowBuilder canonicalFaultFlowBuilder;
     private final FaultIsolationDraftBuilder faultIsolationDraftBuilder;
+    private final PromptProvider promptProvider;
 
     public AiSemanticRecognitionService(
             AiModelClient aiModelClient,
@@ -37,7 +38,8 @@ public class AiSemanticRecognitionService {
             StableStepIdNormalizer stableStepIdNormalizer,
             TopologyFingerprint topologyFingerprint,
             CanonicalFaultFlowBuilder canonicalFaultFlowBuilder,
-            FaultIsolationDraftBuilder faultIsolationDraftBuilder
+            FaultIsolationDraftBuilder faultIsolationDraftBuilder,
+            PromptProvider promptProvider
     ) {
         this.aiModelClient = aiModelClient;
         this.validator = validator;
@@ -47,6 +49,7 @@ public class AiSemanticRecognitionService {
         this.topologyFingerprint = topologyFingerprint;
         this.canonicalFaultFlowBuilder = canonicalFaultFlowBuilder;
         this.faultIsolationDraftBuilder = faultIsolationDraftBuilder;
+        this.promptProvider = promptProvider;
     }
 
     public RecognitionResponse recognize(ParsedDocumentResponse document) {
@@ -61,7 +64,7 @@ public class AiSemanticRecognitionService {
         timing.inputPreparation((System.nanoTime() - inputPreparationStartedAt) / 1_000_000);
         String rawResponse = null;
         try {
-            rawResponse = aiModelClient.recognize(FaultSemanticPrompt.SYSTEM, document);
+            rawResponse = aiModelClient.recognize(promptProvider.tablePrompt(), document);
             trace.stage(4, "RAW_AI_RESPONSE");
             trace.line("rawModelResponse:\n" + rawResponse);
             trace.stage(5, "JSON_PARSE_SCHEMA_VALIDATION");

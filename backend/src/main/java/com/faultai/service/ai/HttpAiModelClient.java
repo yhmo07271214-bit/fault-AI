@@ -37,7 +37,7 @@ public class HttpAiModelClient implements AiModelClient {
     }
 
     @Override
-    public String recognize(String systemPrompt, ParsedDocumentResponse document) {
+    public String recognize(PromptDefinition prompt, ParsedDocumentResponse document) {
         AiProperties.ModelProfile profile = properties.getText();
         if (!isConfigured(profile)) {
             throw new AiNotConfiguredException();
@@ -52,7 +52,7 @@ public class HttpAiModelClient implements AiModelClient {
                 trace.stage(2, "AI_REQUEST_CONFIG");
                 trace.line("AI_ROUTE=text\nAI_MODEL=" + profile.getModel() + "\nAI_BASE_URL_HOST=" + DebugTrace.hostOnly(profile.getBaseUrl())
                         + "\nAI_INPUT_MODE=" + profile.getInputMode() + "\nAI_REASONING_EFFORT=" + loggedReasoningEffort(profile)
-                        + "\ntemperature=" + loggedTemperature(profile) + "\ntimeout=" + profile.getTimeout() + "\npromptVersion=" + FaultSemanticPrompt.VERSION
+                        + "\ntemperature=" + loggedTemperature(profile) + "\ntimeout=" + profile.getTimeout() + "\npromptVersion=" + prompt.version()
                         + "\nAPI_KEY=<not logged>");
             }
             ObjectNode requestBody = objectMapper.createObjectNode();
@@ -67,8 +67,9 @@ public class HttpAiModelClient implements AiModelClient {
                 requestBody.put("temperature", profile.getTemperature());
             }
             log.info("AI invocation request_time={} model={} reasoning_effort={} temperature={} input_mode={} prompt_version={}",
-                    requestTime, profile.getModel(), loggedReasoningEffort(profile), loggedTemperature(profile), "structured", FaultSemanticPrompt.VERSION);
-            String documentPrompt = "以下是本次 Word 的结构化解析 JSON。请只依据它输出 Fault Semantic Draft：\n" + objectMapper.writeValueAsString(document);
+                    requestTime, profile.getModel(), loggedReasoningEffort(profile), loggedTemperature(profile), "structured", prompt.version());
+            String systemPrompt = prompt.system();
+            String documentPrompt = prompt.renderUserPrompt("{{documentJson}}", objectMapper.writeValueAsString(document));
             if (usesAlibabaResponsesApi(profile)) {
                 ArrayNode messages = requestBody.putArray("messages");
                 addChatMessage(messages, "system", systemPrompt);
@@ -131,7 +132,7 @@ public class HttpAiModelClient implements AiModelClient {
     }
 
     /** Sends the original image as multimodal content and keeps structured output enabled. */
-    public String recognizeImage(String systemPrompt, byte[] imageBytes, String mediaType, String fileName) {
+    public String recognizeImage(PromptDefinition prompt, byte[] imageBytes, String mediaType, String fileName) {
         AiProperties.ModelProfile profile = properties.getVision();
         if (!configuredModelSupportsImage(profile)) throw new ImageInputNotSupportedException();
         if (!isConfigured(profile)) {
@@ -148,15 +149,16 @@ public class HttpAiModelClient implements AiModelClient {
             else if (sendsReasoningEffort(profile)) requestBody.putObject("reasoning").put("effort", validatedReasoningEffort(profile));
             if (profile.getTemperature() != null) requestBody.put("temperature", profile.getTemperature());
             log.info("AI invocation route=vision model={} reasoning_effort={} temperature={} prompt_version={}",
-                    profile.getModel(), loggedReasoningEffort(profile), loggedTemperature(profile), VisionFaultSemanticPrompt.VERSION);
-            String prompt = "请理解随附的故障流程图图片并仅输出 VisionFaultSemanticDraft。图片文件名：" + fileName;
+                    profile.getModel(), loggedReasoningEffort(profile), loggedTemperature(profile), prompt.version());
+            String systemPrompt = prompt.system();
+            String userPrompt = prompt.renderUserPrompt("{{fileName}}", fileName);
             String imageDataUrl = "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(imageBytes);
             if (usesAlibabaResponsesApi(profile)) {
                 ArrayNode messages = requestBody.putArray("messages");
                 addChatMessage(messages, "system", systemPrompt);
                 ObjectNode user = messages.addObject().put("role", "user");
                 ArrayNode content = user.putArray("content");
-                content.addObject().put("type", "text").put("text", prompt);
+                content.addObject().put("type", "text").put("text", userPrompt);
                 content.addObject().put("type", "image_url").putObject("image_url").put("url", imageDataUrl);
                 ObjectNode format = requestBody.putObject("response_format");
                 format.put("type", "json_schema");
@@ -168,7 +170,7 @@ public class HttpAiModelClient implements AiModelClient {
                 addMessage(input, "system", systemPrompt);
                 ObjectNode user = input.addObject().put("role", "user");
                 ArrayNode content = user.putArray("content");
-                content.addObject().put("type", "input_text").put("text", prompt);
+                content.addObject().put("type", "input_text").put("text", userPrompt);
                 content.addObject().put("type", "input_image").put("image_url", imageDataUrl);
                 ObjectNode format = requestBody.putObject("text").putObject("format");
                 format.put("type", "json_schema"); format.put("name", "vision_fault_semantic_draft");

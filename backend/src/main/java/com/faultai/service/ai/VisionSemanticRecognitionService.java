@@ -12,8 +12,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class VisionSemanticRecognitionService {
-    private final HttpAiModelClient client; private final ObjectMapper mapper; private final VisionSemanticDraftValidator validator; private final VisionFaultIsolationDraftBuilder faultDraftBuilder;
-    public VisionSemanticRecognitionService(HttpAiModelClient client, ObjectMapper mapper, VisionSemanticDraftValidator validator, VisionFaultIsolationDraftBuilder faultDraftBuilder) { this.client = client; this.mapper = mapper; this.validator = validator; this.faultDraftBuilder = faultDraftBuilder; }
+    private final HttpAiModelClient client; private final ObjectMapper mapper; private final VisionSemanticDraftValidator validator; private final VisionFaultIsolationDraftBuilder faultDraftBuilder; private final PromptProvider promptProvider;
+    public VisionSemanticRecognitionService(HttpAiModelClient client, ObjectMapper mapper, VisionSemanticDraftValidator validator, VisionFaultIsolationDraftBuilder faultDraftBuilder, PromptProvider promptProvider) { this.client = client; this.mapper = mapper; this.validator = validator; this.faultDraftBuilder = faultDraftBuilder; this.promptProvider = promptProvider; }
     public VisionRecognitionResponse recognize(MultipartFile file) {
         validateUpload(file);
         DebugTrace trace = DebugTrace.start(file.getOriginalFilename()); RecognitionTimingCollector timing = new RecognitionTimingCollector(trace.requestId(), trace);
@@ -22,7 +22,7 @@ public class VisionSemanticRecognitionService {
             long inputStart = System.nanoTime();
             trace.stage(1, "IMAGE_INPUT"); trace.line("fileName=" + file.getOriginalFilename() + "\ncontentType=" + mediaType(file) + "\nfileSize=" + file.getSize());
             byte[] bytes = file.getBytes(); timing.inputPreparation((System.nanoTime() - inputStart) / 1_000_000);
-            raw = client.recognizeImage(VisionFaultSemanticPrompt.SYSTEM, bytes, mediaType(file), file.getOriginalFilename());
+            raw = client.recognizeImage(promptProvider.visionPrompt(), bytes, mediaType(file), file.getOriginalFilename());
             long parseStart = System.nanoTime(); VisionFaultSemanticDraft draft = mapper.readValue(raw, VisionFaultSemanticDraft.class); timing.aiResponseParse((System.nanoTime() - parseStart) / 1_000_000);
             List<String> errors = validator.validate(draft);
             if (!errors.isEmpty()) throw new InvalidVisionSemanticDraftException("AI 返回结果未通过 Vision Semantic 结构校验。", raw, errors, null);

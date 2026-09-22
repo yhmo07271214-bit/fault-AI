@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SemanticDraftValidatorTests {
     private final SemanticDraftValidator validator = new SemanticDraftValidator();
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final PromptProvider promptProvider = new PromptProvider();
 
     @Test
     void acceptsEvidenceAndClosedStepEndTopology() {
@@ -121,7 +122,7 @@ class SemanticDraftValidatorTests {
         AiProperties properties = new AiProperties();
         properties.getText().setInputMode("structured");
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, properties,
-                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
+                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider);
 
         var response = service.recognize(sourceDocument());
 
@@ -136,7 +137,7 @@ class SemanticDraftValidatorTests {
     void invalidJsonDoesNotBecomeAFalseSuccess() {
         AiModelClient modelClient = (systemPrompt, document) -> "not-json";
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, new AiProperties(),
-                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
+                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider);
 
         assertThatThrownBy(() -> service.recognize(sourceDocument()))
                 .isInstanceOf(InvalidSemanticDraftException.class)
@@ -149,7 +150,7 @@ class SemanticDraftValidatorTests {
                 List.of(new SemanticIssue("TRANSITION_ACTION_AMBIGUOUS", "warning", "分支的独立过渡动作未能可靠提取。")));
         String rawDraft = objectMapper.writeValueAsString(draft);
         AiSemanticRecognitionService service = new AiSemanticRecognitionService((prompt, document) -> rawDraft, validator, objectMapper,
-                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder());
+                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider);
 
         var response = service.recognize(sourceDocument());
 
@@ -185,8 +186,8 @@ class SemanticDraftValidatorTests {
 
     @Test
     void promptDefinesEndAsTheCurrentSourceScopeBoundaryWithoutSampleSpecificWords() {
-        assertThat(FaultSemanticPrompt.SYSTEM).contains("当前源资料范围内的终止");
-        assertThat(FaultSemanticPrompt.SYSTEM).doesNotContain("检查配电柜供电");
+        assertThat(promptProvider.tablePrompt().system()).contains("当前源资料范围内的终止");
+        assertThat(promptProvider.tablePrompt().system()).doesNotContain("检查配电柜供电");
     }
 
     private FaultSemanticDraft validDraft() {
