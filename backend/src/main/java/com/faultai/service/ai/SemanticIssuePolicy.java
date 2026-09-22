@@ -16,6 +16,13 @@ public final class SemanticIssuePolicy {
 
     private SemanticIssuePolicy() {}
 
+    /** Whether a provider-returned issue code has an existing policy classification. */
+    public static boolean isSupportedCode(String code) {
+        if (!StringUtils.hasText(code)) return false;
+        return BLOCKING_CODES.contains(code) || KNOWN_NON_BLOCKING_CODES.contains(code)
+                || "UNCLASSIFIED_SEMANTIC_ISSUE".equals(code);
+    }
+
     public static SemanticIssue effective(SemanticIssue issue) {
         if (issue == null || !StringUtils.hasText(issue.code()) || !StringUtils.hasText(issue.message())) {
             return new SemanticIssue("UNCLASSIFIED_SEMANTIC_ISSUE", "blocking", "Semantic issue 缺少 code 或 message，无法安全归类。");

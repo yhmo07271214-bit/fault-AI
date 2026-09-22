@@ -18,6 +18,7 @@ public final class FaultSemanticDraftSchema {
                     "documentSummary": {"type": "object", "additionalProperties": false, "required": ["faultCode", "faultDescription"], "properties": {"faultCode": {"type": ["string", "null"]}, "faultDescription": {"type": ["string", "null"]}}},
                     "steps": {
                       "type": "array",
+                      "minItems": 1,
                       "items": {
                         "type": "object",
                         "additionalProperties": false,

@@ -34,8 +34,8 @@ public class SemanticDraftValidator {
         List<SemanticIssue> topologyIssues = new ArrayList<>();
         DebugTrace trace = DebugTraceContext.current();
         if (trace != null) trace.stage(8, "SEMANTIC_VALIDATOR");
-        if (draft == null || draft.steps() == null) {
-            return new ValidationResult(List.of("steps 必须是数组。"), List.of(), List.of());
+        if (draft == null || draft.steps() == null || draft.steps().isEmpty()) {
+            return new ValidationResult(List.of("SEMANTIC_STEPS_EMPTY: AI 返回的 Fault Semantic Draft 不包含任何 Logical Step，无法继续构建故障流程。"), List.of(), List.of());
         }
 
         Set<String> cellIds = sourceCellIds(document);

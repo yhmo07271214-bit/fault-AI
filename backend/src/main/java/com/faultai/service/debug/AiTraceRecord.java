@@ -50,6 +50,9 @@ public final class AiTraceRecord {
                 "faultDraftReviewTypes", "canonicalReviewCount", "errorStage", "errorType", "errorMessage")) {
             summary.put(field, null);
         }
+        summary.put("semanticStepsEmpty", false);
+        summary.put("unknownSemanticIssueCodeCount", 0);
+        summary.put("unknownSemanticIssueCodes", new LinkedHashMap<String, Integer>());
     }
 
     public boolean enabled() { return enabled; }
@@ -84,6 +87,20 @@ public final class AiTraceRecord {
     public void localDocument(String documentId) {
         summary.put("localDocumentId", documentId);
         summary.put("localDocumentIdSentToAi", false);
+    }
+
+    public void semanticStepsEmpty(boolean empty) {
+        summary.put("semanticStepsEmpty", empty);
+    }
+
+    @SuppressWarnings("unchecked")
+    public void unknownSemanticIssueCode(String issueCode, String severity, String message, String stepAiLocalId, Integer branchIndex) {
+        String code = StringUtils.hasText(issueCode) ? issueCode : "<blank>";
+        Map<String, Integer> codes = (Map<String, Integer>) summary.get("unknownSemanticIssueCodes");
+        codes.merge(code, 1, Integer::sum);
+        summary.put("unknownSemanticIssueCodeCount", ((Integer) summary.get("unknownSemanticIssueCodeCount")) + 1);
+        log.info("[AI_UNKNOWN_ISSUE_CODE] requestId={} issueCode={} severity={} message={} stepAiLocalId={} branchIndex={}",
+                summary.get("requestId"), code, severity, compact(message), stepAiLocalId, branchIndex);
     }
 
     private String providerRequestCanonicalForm(String systemPrompt, String userPrompt, String schemaJson, Boolean schemaStrict) {
@@ -235,7 +252,9 @@ public final class AiTraceRecord {
         summary.put("errorType", exception == null ? null : exception.getClass().getSimpleName());
         summary.put("errorMessage", exception == null ? null : compact(exception.getMessage()));
         summary.put("finalStatus", "FAILED");
-        if (summary.get("finalStatusSource") == null) summary.put("finalStatusSource", "ERROR_" + stage);
+        if (summary.get("finalStatusSource") == null) {
+            summary.put("finalStatusSource", "SEMANTIC_VALIDATION".equals(stage) ? stage : "ERROR_" + stage);
+        }
     }
 
     public void emit(DebugTrace trace, ObjectMapper mapper) {

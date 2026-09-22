@@ -23,6 +23,7 @@ import com.faultai.service.canonical.CanonicalFaultFlowBuilder;
 import com.faultai.service.canonical.CanonicalFaultFlowValidator;
 import com.faultai.service.faultdraft.FaultIsolationDraftBuilder;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,6 +103,32 @@ class SemanticDraftValidatorTests {
 
         assertThat(required.toString()).contains("transitionAction");
         assertThat(required.toString()).contains("answerRole");
+        assertThat(FaultSemanticDraftSchema.json(objectMapper).at("/properties/steps/minItems").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsEmptyStepsDuringSemanticValidationBeforeFaultDraftBuild() throws Exception {
+        FaultSemanticDraft empty = new FaultSemanticDraft(new DocumentSummary("T", "test"), List.of(), List.of());
+        assertThat(validator.validate(empty, sourceDocument()).errors())
+                .containsExactly("SEMANTIC_STEPS_EMPTY: AI 返回的 Fault Semantic Draft 不包含任何 Logical Step，无法继续构建故障流程。");
+
+        AtomicBoolean faultDraftBuilt = new AtomicBoolean(false);
+        FaultIsolationDraftBuilder trackingFaultDraftBuilder = new FaultIsolationDraftBuilder(validator) {
+            @Override
+            public com.faultai.dto.faultdraft.FaultIsolationDraft build(FaultSemanticDraft draft, ParsedDocumentResponse document) {
+                faultDraftBuilt.set(true);
+                return super.build(draft, document);
+            }
+        };
+        String rawDraft = objectMapper.writeValueAsString(empty);
+        AiSemanticRecognitionService service = new AiSemanticRecognitionService((prompt, document) -> rawDraft, validator, objectMapper,
+                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), trackingFaultDraftBuilder,
+                promptProvider, new AiTraceProperties());
+
+        assertThatThrownBy(() -> service.recognize(sourceDocument()))
+                .isInstanceOf(InvalidSemanticDraftException.class)
+                .hasMessageContaining("未通过结构校验");
+        assertThat(faultDraftBuilt).isFalse();
     }
 
     @Test

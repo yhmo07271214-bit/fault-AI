@@ -57,4 +57,16 @@ class AiTraceRecordTests {
         assertThat(firstTrace.summary().get("semanticInputFingerprint")).isEqualTo(secondTrace.summary().get("semanticInputFingerprint"));
         assertThat(firstTrace.summary().get("providerRequestFingerprint")).isEqualTo(secondTrace.summary().get("providerRequestFingerprint"));
     }
+
+    @Test
+    void recordsEmptySemanticStepsAndUnknownIssueCodesWithoutChangingTheirMeaning() {
+        AiTraceRecord trace = new AiTraceRecord(true, true, "request-3", "WORD", "04.docx");
+        trace.semanticStepsEmpty(true);
+        trace.unknownSemanticIssueCode("BRANCH_TRANSITION_PHRASE_ONLY", "warning", "仅包含过渡语句", "LOCAL_04", 1);
+        trace.unknownSemanticIssueCode("EMPTY_STATE_COLUMNS_UNUSED", "info", "状态列未使用", null, null);
+
+        assertThat(trace.summary()).containsEntry("semanticStepsEmpty", true)
+                .containsEntry("unknownSemanticIssueCodeCount", 2)
+                .containsEntry("unknownSemanticIssueCodes", Map.of("BRANCH_TRANSITION_PHRASE_ONLY", 1, "EMPTY_STATE_COLUMNS_UNUSED", 1));
+    }
 }

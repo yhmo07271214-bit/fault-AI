@@ -8,6 +8,7 @@ import com.faultai.dto.canonical.CanonicalFaultFlow;
 import com.faultai.dto.faultdraft.FaultIsolationDraft;
 import com.faultai.dto.faultdraft.FaultDraftReviewIssue;
 import com.faultai.dto.semantic.FaultSemanticDraft;
+import com.faultai.dto.semantic.LogicalStep;
 import com.faultai.dto.semantic.RecognitionResponse;
 import com.faultai.dto.semantic.SemanticIssue;
 import com.faultai.service.canonical.CanonicalBuildException;
@@ -87,6 +88,8 @@ public class AiSemanticRecognitionService {
                 timing.aiResponseParse(responseParseMs);
                 aiTrace.responseJsonParse(true, responseParseMs);
                 aiTrace.inspectWordIds(objectMapper.readTree(rawResponse));
+                aiTrace.semanticStepsEmpty(beforeNormalize.steps() == null || beforeNormalize.steps().isEmpty());
+                traceUnknownSemanticIssueCodes(aiTrace, beforeNormalize);
                 trace.line("raw JSON valid=true");
             } catch (Exception exception) {
                 long responseParseMs = (System.nanoTime() - responseParseStartedAt) / 1_000_000;
@@ -119,7 +122,7 @@ public class AiSemanticRecognitionService {
                 trace.stage(8, "SEMANTIC_VALIDATOR");
                 trace.line("structuralErrors:\n" + String.join("\n", validation.errors()));
                 InvalidSemanticDraftException exception = new InvalidSemanticDraftException("AI 返回结果未通过结构校验。", rawResponse, validation.errors(), null);
-                aiTrace.fail("BUSINESS_VALIDATION", exception);
+                aiTrace.fail(hasEmptySteps(draft) ? "SEMANTIC_VALIDATION" : "BUSINESS_VALIDATION", exception);
                 throw exception;
             }
             draft = withTopologyIssues(draft, validation.topologyIssues());
@@ -240,6 +243,34 @@ public class AiSemanticRecognitionService {
         java.util.Map<String, Integer> types = new java.util.LinkedHashMap<>();
         issues.forEach(issue -> types.merge(issue.code(), 1, Integer::sum));
         return types;
+    }
+
+    private boolean hasEmptySteps(FaultSemanticDraft draft) {
+        return draft == null || draft.steps() == null || draft.steps().isEmpty();
+    }
+
+    private void traceUnknownSemanticIssueCodes(AiTraceRecord aiTrace, FaultSemanticDraft draft) {
+        inspectUnknownIssues(aiTrace, draft.issues(), null, null);
+        if (draft.steps() == null) return;
+        for (LogicalStep step : draft.steps()) {
+            if (step == null) continue;
+            inspectUnknownIssues(aiTrace, step.issues(), step.aiLocalId(), null);
+            if (step.branches() == null) continue;
+            for (int index = 0; index < step.branches().size(); index++) {
+                var branch = step.branches().get(index);
+                if (branch != null) inspectUnknownIssues(aiTrace, branch.issues(), step.aiLocalId(), index);
+            }
+        }
+    }
+
+    private void inspectUnknownIssues(AiTraceRecord aiTrace, List<com.faultai.dto.semantic.SemanticIssue> issues,
+            String stepAiLocalId, Integer branchIndex) {
+        if (issues == null) return;
+        for (com.faultai.dto.semantic.SemanticIssue issue : issues) {
+            if (issue != null && !SemanticIssuePolicy.isSupportedCode(issue.code())) {
+                aiTrace.unknownSemanticIssueCode(issue.code(), issue.severity(), issue.message(), stepAiLocalId, branchIndex);
+            }
+        }
     }
 
     private FaultSemanticDraft withTopologyIssues(FaultSemanticDraft draft, List<SemanticIssue> topologyIssues) {
