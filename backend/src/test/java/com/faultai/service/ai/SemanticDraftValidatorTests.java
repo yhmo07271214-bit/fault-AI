@@ -2,6 +2,7 @@ package com.faultai.service.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faultai.config.AiProperties;
+import com.faultai.config.AiTraceProperties;
 import com.faultai.dto.document.DocumentBlock;
 import com.faultai.dto.document.ParsedDocumentResponse;
 import com.faultai.dto.document.RawMergeInfo;
@@ -122,7 +123,7 @@ class SemanticDraftValidatorTests {
         AiProperties properties = new AiProperties();
         properties.getText().setInputMode("structured");
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, properties,
-                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider);
+                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider, new AiTraceProperties());
 
         var response = service.recognize(sourceDocument());
 
@@ -137,7 +138,7 @@ class SemanticDraftValidatorTests {
     void invalidJsonDoesNotBecomeAFalseSuccess() {
         AiModelClient modelClient = (systemPrompt, document) -> "not-json";
         AiSemanticRecognitionService service = new AiSemanticRecognitionService(modelClient, validator, objectMapper, new AiProperties(),
-                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider);
+                new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider, new AiTraceProperties());
 
         assertThatThrownBy(() -> service.recognize(sourceDocument()))
                 .isInstanceOf(InvalidSemanticDraftException.class)
@@ -150,7 +151,7 @@ class SemanticDraftValidatorTests {
                 List.of(new SemanticIssue("TRANSITION_ACTION_AMBIGUOUS", "warning", "分支的独立过渡动作未能可靠提取。")));
         String rawDraft = objectMapper.writeValueAsString(draft);
         AiSemanticRecognitionService service = new AiSemanticRecognitionService((prompt, document) -> rawDraft, validator, objectMapper,
-                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider);
+                new AiProperties(), new StableStepIdNormalizer(), new TopologyFingerprint(), canonicalBuilder(), faultDraftBuilder(), promptProvider, new AiTraceProperties());
 
         var response = service.recognize(sourceDocument());
 

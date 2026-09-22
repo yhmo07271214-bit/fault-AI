@@ -11,6 +11,9 @@ server:
   error:
     include-message: never
 ai:
+  trace:
+    enabled: ${AI_TRACE_ENABLED:true}
+    raw-enabled: ${AI_TRACE_RAW_ENABLED:true}
   text:
     base-url: ${AI_TEXT_BASE_URL:${AI_BASE_URL:https://api.openai.com/v1}}
     api-key: ${AI_TEXT_API_KEY:${AI_API_KEY:${OPENAI_API_KEY:}}}

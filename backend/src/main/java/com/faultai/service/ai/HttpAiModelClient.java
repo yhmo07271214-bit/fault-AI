@@ -9,6 +9,8 @@ import com.faultai.dto.document.ParsedDocumentResponse;
 import com.faultai.service.debug.DebugTrace;
 import com.faultai.service.debug.DebugTraceContext;
 import com.faultai.service.debug.RecognitionTimingCollector;
+import com.faultai.service.debug.AiTraceContext;
+import com.faultai.service.debug.AiTraceRecord;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,7 +41,10 @@ public class HttpAiModelClient implements AiModelClient {
     @Override
     public String recognize(PromptDefinition prompt, ParsedDocumentResponse document) {
         AiProperties.ModelProfile profile = properties.getText();
+        AiTraceRecord aiTrace = AiTraceContext.current();
+        if (aiTrace != null) aiTrace.requestContext(profile.getModel(), traceReasoningEffort(profile), profile.getTemperature(), profile.getTimeout(), prompt.version());
         if (!isConfigured(profile)) {
+            if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", new AiNotConfiguredException());
             throw new AiNotConfiguredException();
         }
         try {
@@ -58,6 +63,7 @@ public class HttpAiModelClient implements AiModelClient {
             ObjectNode requestBody = objectMapper.createObjectNode();
             requestBody.put("model", profile.getModel());
             if (!usesAlibabaResponsesApi(profile)) requestBody.put("store", false);
+            JsonNode schema = FaultSemanticDraftSchema.json(objectMapper);
             if (usesAlibabaResponsesApi(profile)) {
                 requestBody.put("reasoning_effort", validatedReasoningEffort(profile));
             } else if (sendsReasoningEffort(profile)) {
@@ -69,7 +75,8 @@ public class HttpAiModelClient implements AiModelClient {
             log.info("AI invocation request_time={} model={} reasoning_effort={} temperature={} input_mode={} prompt_version={}",
                     requestTime, profile.getModel(), loggedReasoningEffort(profile), loggedTemperature(profile), "structured", prompt.version());
             String systemPrompt = prompt.system();
-            String documentPrompt = prompt.renderUserPrompt("{{documentJson}}", objectMapper.writeValueAsString(document));
+            String documentJson = objectMapper.writeValueAsString(document);
+            String documentPrompt = prompt.renderUserPrompt("{{documentJson}}", documentJson);
             if (usesAlibabaResponsesApi(profile)) {
                 ArrayNode messages = requestBody.putArray("messages");
                 addChatMessage(messages, "system", systemPrompt);
@@ -79,7 +86,7 @@ public class HttpAiModelClient implements AiModelClient {
                 ObjectNode jsonSchema = responseFormat.putObject("json_schema");
                 jsonSchema.put("name", "fault_semantic_draft");
                 jsonSchema.put("strict", true);
-                jsonSchema.set("schema", FaultSemanticDraftSchema.json(objectMapper));
+                jsonSchema.set("schema", schema);
             } else {
                 ArrayNode input = requestBody.putArray("input");
                 addMessage(input, "system", systemPrompt);
@@ -91,12 +98,15 @@ public class HttpAiModelClient implements AiModelClient {
                 if (!usesDeepSeekResponsesApi(profile)) {
                     format.put("strict", true);
                 }
-                format.set("schema", FaultSemanticDraftSchema.json(objectMapper));
+                format.set("schema", schema);
             }
+            if (aiTrace != null) aiTrace.requestPayload(systemPrompt, documentPrompt, documentJson, objectMapper.writeValueAsString(schema));
             if (trace != null) {
                 trace.stage(3, "FINAL_AI_PROMPT_REQUEST_PAYLOAD");
-                trace.line("System Prompt:\n" + systemPrompt);
-                trace.json("JSON Schema / Structured Request Payload", requestBody, objectMapper);
+                if (aiTrace == null || aiTrace.rawEnabled()) {
+                    trace.line("System Prompt:\n" + systemPrompt);
+                    trace.json("JSON Schema / Structured Request Payload", requestBody, objectMapper);
+                } else trace.line("Prompt and request payload omitted because AI_TRACE_RAW_ENABLED=false.");
             }
 
             String endpoint = usesAlibabaResponsesApi(profile) ? "/chat/completions" : "/responses";
@@ -108,24 +118,42 @@ public class HttpAiModelClient implements AiModelClient {
                     .build();
             if (timing != null) timing.promptBuild(Duration.ofNanos(System.nanoTime() - promptBuildStartedAt).toMillis());
             if (timing != null) timing.aiCallStart();
-            HttpResponse<String> response = HttpClient.newBuilder().connectTimeout(profile.getTimeout()).build()
-                    .send(request, HttpResponse.BodyHandlers.ofString());
+            if (aiTrace != null) aiTrace.providerStarted();
+            HttpResponse<String> response;
+            try {
+                response = HttpClient.newBuilder().connectTimeout(profile.getTimeout()).build()
+                        .send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (Exception exception) {
+                if (aiTrace != null) aiTrace.providerFailed(exception);
+                throw exception;
+            }
             if (timing != null) timing.aiCallEnd();
+            if (aiTrace != null) {
+                aiTrace.providerCompleted(response.statusCode(), response.body());
+                try { aiTrace.tokenUsage(objectMapper.readTree(response.body())); } catch (Exception ignored) { }
+            }
             if (trace != null) {
                 trace.stage(4, "RAW_AI_PROVIDER_RESPONSE");
-                trace.line(response.body());
+                if (aiTrace == null || aiTrace.rawEnabled()) trace.line(response.body());
+                else trace.line("Provider response omitted because AI_TRACE_RAW_ENABLED=false.");
             }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 String detail = upstreamErrorMessage(response.body());
                 log.warn("AI service returned HTTP {}: {}", response.statusCode(), detail);
-                throw new AiServiceException("AI 服务调用失败（HTTP " + response.statusCode() + "）：" + detail);
+                AiServiceException exception = new AiServiceException("AI 服务调用失败（HTTP " + response.statusCode() + "）：" + detail);
+                if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception);
+                throw exception;
             }
             log.info("AI invocation completed request_time={} elapsed_ms={} model={}", requestTime,
                     Duration.ofNanos(System.nanoTime() - startedAtNanos).toMillis(), profile.getModel());
-            return extractOutputText(objectMapper.readTree(response.body()), profile);
+            String rawModelResponse = extractOutputText(objectMapper.readTree(response.body()), profile);
+            if (aiTrace != null) aiTrace.rawModelResponse(rawModelResponse);
+            return rawModelResponse;
         } catch (AiServiceException exception) {
+            if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception);
             throw exception;
         } catch (Exception exception) {
+            if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception);
             log.warn("AI request did not complete: {}: {}", exception.getClass().getSimpleName(), exception.getMessage());
             throw new AiServiceException("AI 服务调用失败，请检查后端 AI 配置和网络连接。", exception);
         }
@@ -134,8 +162,14 @@ public class HttpAiModelClient implements AiModelClient {
     /** Sends the original image as multimodal content and keeps structured output enabled. */
     public String recognizeImage(PromptDefinition prompt, byte[] imageBytes, String mediaType, String fileName) {
         AiProperties.ModelProfile profile = properties.getVision();
-        if (!configuredModelSupportsImage(profile)) throw new ImageInputNotSupportedException();
+        AiTraceRecord aiTrace = AiTraceContext.current();
+        if (aiTrace != null) aiTrace.requestContext(profile.getModel(), traceReasoningEffort(profile), profile.getTemperature(), profile.getTimeout(), prompt.version());
+        if (!configuredModelSupportsImage(profile)) {
+            if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", new ImageInputNotSupportedException());
+            throw new ImageInputNotSupportedException();
+        }
         if (!isConfigured(profile)) {
+            if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", new AiNotConfiguredException());
             throw new AiNotConfiguredException();
         }
         try {
@@ -153,6 +187,7 @@ public class HttpAiModelClient implements AiModelClient {
             String systemPrompt = prompt.system();
             String userPrompt = prompt.renderUserPrompt("{{fileName}}", fileName);
             String imageDataUrl = "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(imageBytes);
+            JsonNode schema = VisionFaultSemanticDraftSchema.json(objectMapper);
             if (usesAlibabaResponsesApi(profile)) {
                 ArrayNode messages = requestBody.putArray("messages");
                 addChatMessage(messages, "system", systemPrompt);
@@ -162,9 +197,9 @@ public class HttpAiModelClient implements AiModelClient {
                 content.addObject().put("type", "image_url").putObject("image_url").put("url", imageDataUrl);
                 ObjectNode format = requestBody.putObject("response_format");
                 format.put("type", "json_schema");
-                ObjectNode schema = format.putObject("json_schema");
-                schema.put("name", "vision_fault_semantic_draft"); schema.put("strict", true);
-                schema.set("schema", VisionFaultSemanticDraftSchema.json(objectMapper));
+                ObjectNode responseSchema = format.putObject("json_schema");
+                responseSchema.put("name", "vision_fault_semantic_draft"); responseSchema.put("strict", true);
+                responseSchema.set("schema", schema);
             } else {
                 ArrayNode input = requestBody.putArray("input");
                 addMessage(input, "system", systemPrompt);
@@ -175,11 +210,13 @@ public class HttpAiModelClient implements AiModelClient {
                 ObjectNode format = requestBody.putObject("text").putObject("format");
                 format.put("type", "json_schema"); format.put("name", "vision_fault_semantic_draft");
                 if (!usesDeepSeekResponsesApi(profile)) format.put("strict", true);
-                format.set("schema", VisionFaultSemanticDraftSchema.json(objectMapper));
+                format.set("schema", schema);
             }
+            if (aiTrace != null) aiTrace.requestPayload(systemPrompt, userPrompt, null, objectMapper.writeValueAsString(schema));
             if (trace != null) {
                 trace.stage(3, "VISION_AI_PROMPT_REQUEST_PAYLOAD");
-                trace.line("System Prompt:\n" + systemPrompt + "\nimageFile=" + fileName + " mediaType=" + mediaType + " bytes=" + imageBytes.length + "\nimagePayload=<not logged>");
+                if (aiTrace == null || aiTrace.rawEnabled()) trace.line("System Prompt:\n" + systemPrompt + "\nimageFile=" + fileName + " mediaType=" + mediaType + " bytes=" + imageBytes.length + "\nimagePayload=<not logged>");
+                else trace.line("Prompt and image payload metadata omitted because AI_TRACE_RAW_ENABLED=false.");
             }
             String endpoint = usesAlibabaResponsesApi(profile) ? "/chat/completions" : "/responses";
             HttpRequest request = HttpRequest.newBuilder(URI.create(normalizeBaseUrl(profile.getBaseUrl()) + endpoint))
@@ -188,17 +225,33 @@ public class HttpAiModelClient implements AiModelClient {
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody))).build();
             if (timing != null) timing.promptBuild(Duration.ofNanos(System.nanoTime() - promptBuildStartedAt).toMillis());
             if (timing != null) timing.aiCallStart();
-            HttpResponse<String> response = HttpClient.newBuilder().connectTimeout(profile.getTimeout()).build().send(request, HttpResponse.BodyHandlers.ofString());
+            if (aiTrace != null) aiTrace.providerStarted();
+            HttpResponse<String> response;
+            try {
+                response = HttpClient.newBuilder().connectTimeout(profile.getTimeout()).build().send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (Exception exception) {
+                if (aiTrace != null) aiTrace.providerFailed(exception);
+                throw exception;
+            }
             if (timing != null) timing.aiCallEnd();
-            if (trace != null) { trace.stage(4, "RAW_VISION_PROVIDER_RESPONSE"); trace.line(response.body()); }
+            if (aiTrace != null) { aiTrace.providerCompleted(response.statusCode(), response.body()); try { aiTrace.tokenUsage(objectMapper.readTree(response.body())); } catch (Exception ignored) { } }
+            if (trace != null) { trace.stage(4, "RAW_VISION_PROVIDER_RESPONSE"); if (aiTrace == null || aiTrace.rawEnabled()) trace.line(response.body()); else trace.line("Provider response omitted because AI_TRACE_RAW_ENABLED=false."); }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 String detail = upstreamErrorMessage(response.body());
-                if (detail.toLowerCase(Locale.ROOT).matches(".*(image|vision|multimodal).*(support|allow|capab).*")) throw new ImageInputNotSupportedException();
-                throw new AiServiceException("AI 服务调用失败（HTTP " + response.statusCode() + "）：" + detail);
+                if (detail.toLowerCase(Locale.ROOT).matches(".*(image|vision|multimodal).*(support|allow|capab).*")) {
+                    ImageInputNotSupportedException exception = new ImageInputNotSupportedException();
+                    if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception);
+                    throw exception;
+                }
+                AiServiceException exception = new AiServiceException("AI 服务调用失败（HTTP " + response.statusCode() + "）：" + detail);
+                if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception);
+                throw exception;
             }
-            return extractOutputText(objectMapper.readTree(response.body()), profile);
-        } catch (AiServiceException exception) { throw exception; }
-        catch (Exception exception) { throw new AiServiceException("AI 图片识别服务调用失败，请检查后端 AI 配置和网络连接。", exception); }
+            String rawModelResponse = extractOutputText(objectMapper.readTree(response.body()), profile);
+            if (aiTrace != null) aiTrace.rawModelResponse(rawModelResponse);
+            return rawModelResponse;
+        } catch (AiServiceException exception) { if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception); throw exception; }
+        catch (Exception exception) { if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception); throw new AiServiceException("AI 图片识别服务调用失败，请检查后端 AI 配置和网络连接。", exception); }
     }
 
     private void addMessage(ArrayNode input, String role, String text) {
@@ -271,6 +324,11 @@ public class HttpAiModelClient implements AiModelClient {
 
     private String loggedReasoningEffort(AiProperties.ModelProfile profile) {
         return sendsReasoningEffort(profile) ? validatedReasoningEffort(profile) : "not_sent";
+    }
+
+    private String traceReasoningEffort(AiProperties.ModelProfile profile) {
+        if (!sendsReasoningEffort(profile)) return "not_sent";
+        return profile.getReasoningEffort() == null ? null : profile.getReasoningEffort().trim().toLowerCase(Locale.ROOT);
     }
 
     private String loggedTemperature(AiProperties.ModelProfile profile) {
