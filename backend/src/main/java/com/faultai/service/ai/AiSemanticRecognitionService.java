@@ -6,6 +6,7 @@ import com.faultai.config.AiTraceProperties;
 import com.faultai.dto.document.ParsedDocumentResponse;
 import com.faultai.dto.canonical.CanonicalFaultFlow;
 import com.faultai.dto.faultdraft.FaultIsolationDraft;
+import com.faultai.dto.faultdraft.FaultDraftReviewIssue;
 import com.faultai.dto.semantic.FaultSemanticDraft;
 import com.faultai.dto.semantic.RecognitionResponse;
 import com.faultai.dto.semantic.SemanticIssue;
@@ -63,6 +64,7 @@ public class AiSemanticRecognitionService {
         DebugTrace trace = DebugTrace.start(document);
         RecognitionTimingCollector timing = new RecognitionTimingCollector(trace.requestId(), trace);
         AiTraceRecord aiTrace = new AiTraceRecord(traceProperties.isEnabled(), traceProperties.isRawEnabled(), trace.requestId(), "WORD", document.fileName());
+        aiTrace.localDocument(document.documentId());
         DebugTraceContext.set(trace);
         DebugTraceContext.setTiming(timing);
         AiTraceContext.set(aiTrace);
@@ -142,7 +144,6 @@ public class AiSemanticRecognitionService {
                 trace.line("SEMANTIC_GATE = READY");
             }
             trace.line("SEMANTIC_RESULT_STATUS=" + semanticStatus + " reviewIssueCount=" + validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity())).count() + " fatalIssueCount=" + validation.errors().size());
-            recordFinalResult(aiTrace, draft, semanticStatus, validation.issueSummaries());
             trace.stage(10, "FAULT_ISOLATION_DRAFT_BUILD");
             try {
                 long faultDraftBuildStartedAt = System.nanoTime();
@@ -173,6 +174,8 @@ public class AiSemanticRecognitionService {
                 canonicalIssues = exception.getIssues();
                 trace.line("CANONICAL_STATUS=FAILED reviewIssueCount=" + validation.issueSummaries().stream().filter(item -> "blocking".equals(item.severity())).count() + " fatalIssueCount=" + canonicalIssues.size() + "\nCanonical Build FAILED\n" + String.join("\n", canonicalIssues));
             }
+            recordFinalResult(aiTrace, draft, semanticStatus, validation.issueSummaries(), faultIsolationDraft,
+                    faultIsolationDraftStatus, canonicalFlow, canonicalStatus);
             long responseBuildStartedAt = System.nanoTime();
             new RecognitionResponse(draft, "structured", note, rawResponse, topologyFingerprint.create(draft), semanticStatus,
                     faultIsolationDraft, faultIsolationDraftStatus, faultIsolationDraftIssues, canonicalFlow, canonicalStatus, canonicalIssues,
@@ -199,15 +202,44 @@ public class AiSemanticRecognitionService {
         }
     }
 
-    private void recordFinalResult(AiTraceRecord aiTrace, FaultSemanticDraft draft, String status, List<com.faultai.dto.semantic.SemanticIssueSummary> issues) {
+    private void recordFinalResult(AiTraceRecord aiTrace, FaultSemanticDraft draft, String semanticStatus,
+            List<com.faultai.dto.semantic.SemanticIssueSummary> semanticIssues, FaultIsolationDraft faultDraft,
+            String faultDraftStatus, CanonicalFaultFlow canonicalFlow, String canonicalStatus) {
         int actionCount = draft.steps().stream().mapToInt(step -> step != null && step.action() != null ? 1 : 0).sum();
         int questionCount = draft.steps().stream().mapToInt(step -> step != null && step.decision() != null && org.springframework.util.StringUtils.hasText(step.decision().question()) ? 1 : 0).sum();
         int branchCount = draft.steps().stream().mapToInt(step -> step == null || step.branches() == null ? 0 : step.branches().size()).sum();
         int endCount = draft.steps().stream().flatMap(step -> step == null || step.branches() == null ? java.util.stream.Stream.empty() : step.branches().stream())
                 .mapToInt(branch -> branch != null && branch.target() != null && "end".equals(branch.target().type()) ? 1 : 0).sum();
-        java.util.Map<String, Integer> reviewTypes = new java.util.LinkedHashMap<>();
-        issues.forEach(issue -> reviewTypes.merge(issue.code(), 1, Integer::sum));
-        aiTrace.finalResult(status, actionCount, questionCount, endCount, branchCount, reviewTypes);
+        int yesNoDecisionCount = (int) draft.steps().stream().filter(step -> step != null && step.decision() != null && "yesNo".equals(step.decision().type())).count();
+        int choiceDecisionCount = (int) draft.steps().stream().filter(step -> step != null && step.decision() != null && "choice".equals(step.decision().type())).count();
+        int noneDecisionCount = (int) draft.steps().stream().filter(step -> step != null && (step.decision() == null || "none".equals(step.decision().type()))).count();
+        java.util.Map<String, Integer> blockingIssueTypes = issueTypes(semanticIssues.stream().filter(issue -> "blocking".equals(issue.severity())).toList());
+        java.util.Map<String, Integer> faultDraftReviewTypes = faultDraft == null ? java.util.Map.of()
+                : faultDraft.reviewIssues().stream().collect(java.util.stream.Collectors.toMap(FaultDraftReviewIssue::code, issue -> 1, Integer::sum, java.util.LinkedHashMap::new));
+        String finalStatus = semanticStatus;
+        String finalStatusSource = "SEMANTIC_GATE";
+        if (!"READY".equals(semanticStatus)) {
+            finalStatus = semanticStatus;
+        } else if (!"READY".equals(faultDraftStatus)) {
+            finalStatus = faultDraftStatus;
+            finalStatusSource = "FAULT_DRAFT";
+        } else {
+            finalStatus = canonicalStatus;
+            finalStatusSource = "CANONICAL";
+        }
+        aiTrace.wordResult(finalStatus, finalStatusSource, actionCount, questionCount, endCount, branchCount,
+                draft.steps().size(), branchCount, yesNoDecisionCount, choiceDecisionCount, noneDecisionCount,
+                semanticIssues.size(), (int) semanticIssues.stream().filter(issue -> "blocking".equals(issue.severity())).count(),
+                (int) semanticIssues.stream().filter(issue -> "warning".equals(issue.severity())).count(),
+                (int) semanticIssues.stream().filter(issue -> "info".equals(issue.severity())).count(), blockingIssueTypes,
+                faultDraft == null ? 0 : faultDraft.reviewIssues().size(), faultDraftReviewTypes,
+                canonicalFlow == null ? 0 : canonicalFlow.reviewIssues().size());
+    }
+
+    private java.util.Map<String, Integer> issueTypes(List<com.faultai.dto.semantic.SemanticIssueSummary> issues) {
+        java.util.Map<String, Integer> types = new java.util.LinkedHashMap<>();
+        issues.forEach(issue -> types.merge(issue.code(), 1, Integer::sum));
+        return types;
     }
 
     private FaultSemanticDraft withTopologyIssues(FaultSemanticDraft draft, List<SemanticIssue> topologyIssues) {

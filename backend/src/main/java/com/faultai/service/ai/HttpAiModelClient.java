@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.faultai.config.AiProperties;
 import com.faultai.dto.document.ParsedDocumentResponse;
+import com.faultai.dto.semantic.FaultSemanticAiInput;
 import com.faultai.service.debug.DebugTrace;
 import com.faultai.service.debug.DebugTraceContext;
 import com.faultai.service.debug.RecognitionTimingCollector;
@@ -75,7 +76,8 @@ public class HttpAiModelClient implements AiModelClient {
             log.info("AI invocation request_time={} model={} reasoning_effort={} temperature={} input_mode={} prompt_version={}",
                     requestTime, profile.getModel(), loggedReasoningEffort(profile), loggedTemperature(profile), "structured", prompt.version());
             String systemPrompt = prompt.system();
-            String documentJson = objectMapper.writeValueAsString(document);
+            // Keep the random local documentId in application DTOs and diagnostics, but never send it to the provider.
+            String documentJson = objectMapper.writeValueAsString(FaultSemanticAiInput.from(document));
             String documentPrompt = prompt.renderUserPrompt("{{documentJson}}", documentJson);
             if (usesAlibabaResponsesApi(profile)) {
                 ArrayNode messages = requestBody.putArray("messages");
@@ -100,7 +102,8 @@ public class HttpAiModelClient implements AiModelClient {
                 }
                 format.set("schema", schema);
             }
-            if (aiTrace != null) aiTrace.requestPayload(systemPrompt, documentPrompt, documentJson, objectMapper.writeValueAsString(schema));
+            if (aiTrace != null) aiTrace.requestPayload(systemPrompt, documentPrompt, documentJson, objectMapper.writeValueAsString(schema),
+                    usesAlibabaResponsesApi(profile) || !usesDeepSeekResponsesApi(profile));
             if (trace != null) {
                 trace.stage(3, "FINAL_AI_PROMPT_REQUEST_PAYLOAD");
                 if (aiTrace == null || aiTrace.rawEnabled()) {
@@ -212,7 +215,8 @@ public class HttpAiModelClient implements AiModelClient {
                 if (!usesDeepSeekResponsesApi(profile)) format.put("strict", true);
                 format.set("schema", schema);
             }
-            if (aiTrace != null) aiTrace.requestPayload(systemPrompt, userPrompt, null, objectMapper.writeValueAsString(schema));
+            if (aiTrace != null) aiTrace.requestPayload(systemPrompt, userPrompt, null, objectMapper.writeValueAsString(schema),
+                    usesAlibabaResponsesApi(profile) || !usesDeepSeekResponsesApi(profile));
             if (trace != null) {
                 trace.stage(3, "VISION_AI_PROMPT_REQUEST_PAYLOAD");
                 if (aiTrace == null || aiTrace.rawEnabled()) trace.line("System Prompt:\n" + systemPrompt + "\nimageFile=" + fileName + " mediaType=" + mediaType + " bytes=" + imageBytes.length + "\nimagePayload=<not logged>");

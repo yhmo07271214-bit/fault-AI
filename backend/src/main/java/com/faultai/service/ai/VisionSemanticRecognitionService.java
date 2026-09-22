@@ -44,8 +44,7 @@ public class VisionSemanticRecognitionService {
         int actionCount = safe(draft.steps()).stream().mapToInt(step -> safe(step.actions()).size()).sum() + safe(draft.procedureEnds()).stream().mapToInt(end -> safe(end.actions()).size()).sum();
         int questionCount = (int) safe(draft.steps()).stream().filter(step -> step.decision() != null && org.springframework.util.StringUtils.hasText(step.decision().question())).count();
         int branchCount = safe(draft.steps()).stream().mapToInt(step -> safe(step.branches()).size()).sum();
-        java.util.Map<String, Integer> reviewTypes = new java.util.LinkedHashMap<>(); safe(draft.reviewIssues()).forEach(issue -> reviewTypes.merge(issue.code(), 1, Integer::sum));
-        aiTrace.finalResult(draft.status(), actionCount, questionCount, safe(draft.procedureEnds()).size(), branchCount, reviewTypes);
+        aiTrace.finalResult(draft.status(), "VISION_SEMANTIC", actionCount, questionCount, safe(draft.procedureEnds()).size(), branchCount);
     }
     private <T> List<T> safe(List<T> value) { return value == null ? List.of() : value; }
     private void validateUpload(MultipartFile file) { if (file == null || file.isEmpty()) throw new IllegalArgumentException("请上传一张流程图图片。"); if (file.getSize() > 10 * 1024 * 1024) throw new IllegalArgumentException("图片大小不能超过 10MB。"); String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(); if (!(name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".webp"))) throw new IllegalArgumentException("仅支持 PNG、JPG、JPEG、WEBP 格式的流程图图片。"); }

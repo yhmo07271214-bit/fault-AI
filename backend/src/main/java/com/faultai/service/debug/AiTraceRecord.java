@@ -42,8 +42,12 @@ public final class AiTraceRecord {
                 "providerMs", "httpStatus", "providerRequestSuccess", "inputTokens", "outputTokens", "reasoningTokens", "totalTokens",
                 "rawResponseChars", "rawResponseSha256", "responseJsonParseSuccess", "responseJsonParseMs", "semanticDraftBuildSuccess",
                 "semanticDraftBuildMs", "validationSuccess", "validationMs", "missingIdCount", "blankIdCount", "duplicateIdCount",
-                "invalidIdCount", "brokenReferenceCount", "finalStatus", "actionCount", "questionCount", "endCount", "branchCount",
-                "reviewCount", "reviewTypes", "errorStage", "errorType", "errorMessage")) {
+                "invalidIdCount", "brokenReferenceCount", "localDocumentId", "localDocumentIdSentToAi", "temperatureSource",
+                "semanticInputFingerprint", "providerRequestFingerprint", "schemaStrict", "finalStatus", "finalStatusSource", "actionCount",
+                "questionCount", "endCount", "branchCount", "semanticStepCount", "semanticBranchCount", "yesNoDecisionCount",
+                "choiceDecisionCount", "noneDecisionCount", "semanticIssueCount", "semanticBlockingIssueCount",
+                "semanticWarningIssueCount", "semanticInfoIssueCount", "semanticBlockingIssueTypes", "faultDraftReviewCount",
+                "faultDraftReviewTypes", "canonicalReviewCount", "errorStage", "errorType", "errorMessage")) {
             summary.put(field, null);
         }
     }
@@ -57,18 +61,47 @@ public final class AiTraceRecord {
         summary.put("model", model);
         summary.put("reasoningEffort", reasoningEffort);
         summary.put("temperature", temperature);
+        summary.put("temperatureSource", temperature == null ? "PROVIDER_DEFAULT" : "APPLICATION_CONFIG");
         summary.put("timeout", timeout == null ? null : timeout.toString());
         summary.put("promptVersion", promptVersion);
     }
 
     public void requestPayload(String systemPrompt, String userPrompt, String documentJson, String schemaJson) {
+        requestPayload(systemPrompt, userPrompt, documentJson, schemaJson, null);
+    }
+
+    public void requestPayload(String systemPrompt, String userPrompt, String documentJson, String schemaJson, Boolean schemaStrict) {
         fingerprint("systemPrompt", systemPrompt);
         fingerprint("userPrompt", userPrompt);
         fingerprint("documentJson", documentJson);
         fingerprint("schema", schemaJson);
-        summary.put("requestFingerprint", sha256(String.join("\n", String.valueOf(summary.get("model")), String.valueOf(summary.get("reasoningEffort")),
-                String.valueOf(summary.get("temperature")), String.valueOf(summary.get("timeout")), String.valueOf(summary.get("promptVersion")),
-                safe(systemPrompt), safe(userPrompt), safe(schemaJson))));
+        summary.put("schemaStrict", schemaStrict);
+        summary.put("semanticInputFingerprint", documentJson == null ? null : sha256(documentJson));
+        summary.put("providerRequestFingerprint", sha256(providerRequestCanonicalForm(systemPrompt, userPrompt, schemaJson, schemaStrict)));
+    }
+
+    /** Records the locally generated document ID without allowing it to leak into provider input. */
+    public void localDocument(String documentId) {
+        summary.put("localDocumentId", documentId);
+        summary.put("localDocumentIdSentToAi", false);
+    }
+
+    private String providerRequestCanonicalForm(String systemPrompt, String userPrompt, String schemaJson, Boolean schemaStrict) {
+        StringBuilder canonical = new StringBuilder();
+        appendCanonical(canonical, "model", summary.get("model"));
+        Object reasoningEffort = summary.get("reasoningEffort");
+        if (reasoningEffort != null && !"not_sent".equals(reasoningEffort)) appendCanonical(canonical, "reasoningEffort", reasoningEffort);
+        if (summary.get("temperature") != null) appendCanonical(canonical, "temperature", summary.get("temperature"));
+        appendCanonical(canonical, "systemPrompt", systemPrompt);
+        appendCanonical(canonical, "userPrompt", userPrompt);
+        appendCanonical(canonical, "jsonSchema", schemaJson);
+        if (schemaStrict != null) appendCanonical(canonical, "schemaStrict", schemaStrict);
+        return canonical.toString();
+    }
+
+    private void appendCanonical(StringBuilder target, String key, Object value) {
+        String text = value == null ? "" : String.valueOf(value);
+        target.append(key).append(':').append(text.length()).append(':').append(text).append('\n');
     }
 
     private void fingerprint(String prefix, String value) {
@@ -174,10 +207,26 @@ public final class AiTraceRecord {
         detail.put("invalidIds", invalidIds); detail.put("brokenReferences", brokenReferences);
     }
 
-    public void finalResult(String status, int actionCount, int questionCount, int endCount, int branchCount, Map<String, Integer> reviewTypes) {
+    public void finalResult(String status, String statusSource, int actionCount, int questionCount, int endCount, int branchCount) {
         summary.put("finalStatus", status); summary.put("actionCount", actionCount); summary.put("questionCount", questionCount);
-        summary.put("endCount", endCount); summary.put("branchCount", branchCount); summary.put("reviewTypes", reviewTypes);
-        summary.put("reviewCount", reviewTypes.values().stream().mapToInt(Integer::intValue).sum());
+        summary.put("endCount", endCount); summary.put("branchCount", branchCount); summary.put("finalStatusSource", statusSource);
+    }
+
+    public void wordResult(
+            String status, String statusSource, int actionCount, int questionCount, int endCount, int branchCount,
+            int semanticStepCount, int semanticBranchCount, int yesNoDecisionCount, int choiceDecisionCount, int noneDecisionCount,
+            int semanticIssueCount, int semanticBlockingIssueCount, int semanticWarningIssueCount, int semanticInfoIssueCount,
+            Map<String, Integer> semanticBlockingIssueTypes, int faultDraftReviewCount, Map<String, Integer> faultDraftReviewTypes,
+            int canonicalReviewCount
+    ) {
+        finalResult(status, statusSource, actionCount, questionCount, endCount, branchCount);
+        summary.put("semanticStepCount", semanticStepCount); summary.put("semanticBranchCount", semanticBranchCount);
+        summary.put("yesNoDecisionCount", yesNoDecisionCount); summary.put("choiceDecisionCount", choiceDecisionCount);
+        summary.put("noneDecisionCount", noneDecisionCount); summary.put("semanticIssueCount", semanticIssueCount);
+        summary.put("semanticBlockingIssueCount", semanticBlockingIssueCount); summary.put("semanticWarningIssueCount", semanticWarningIssueCount);
+        summary.put("semanticInfoIssueCount", semanticInfoIssueCount); summary.put("semanticBlockingIssueTypes", semanticBlockingIssueTypes);
+        summary.put("faultDraftReviewCount", faultDraftReviewCount); summary.put("faultDraftReviewTypes", faultDraftReviewTypes);
+        summary.put("canonicalReviewCount", canonicalReviewCount);
     }
 
     public void fail(String stage, Throwable exception) {
@@ -186,6 +235,7 @@ public final class AiTraceRecord {
         summary.put("errorType", exception == null ? null : exception.getClass().getSimpleName());
         summary.put("errorMessage", exception == null ? null : compact(exception.getMessage()));
         summary.put("finalStatus", "FAILED");
+        if (summary.get("finalStatusSource") == null) summary.put("finalStatusSource", "ERROR_" + stage);
     }
 
     public void emit(DebugTrace trace, ObjectMapper mapper) {

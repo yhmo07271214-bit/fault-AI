@@ -1,6 +1,8 @@
 package com.faultai.service.debug;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.faultai.dto.document.ParsedDocumentResponse;
+import com.faultai.dto.semantic.FaultSemanticAiInput;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +24,8 @@ class AiTraceRecordTests {
 
         assertThat(trace.summary()).containsEntry("inputTokens", 10L).containsEntry("outputTokens", 4L).containsEntry("reasoningTokens", 3L).containsEntry("totalTokens", 14L);
         assertThat(trace.summary()).containsEntry("duplicateIdCount", 1).containsEntry("invalidIdCount", 1).containsEntry("missingIdCount", 1).containsEntry("brokenReferenceCount", 1);
-        assertThat(trace.summary().get("requestFingerprint")).isInstanceOf(String.class).asString().hasSize(64);
+        assertThat(trace.summary().get("providerRequestFingerprint")).isInstanceOf(String.class).asString().hasSize(64);
+        assertThat(trace.summary()).containsEntry("temperatureSource", "PROVIDER_DEFAULT");
         assertThat(trace.detail().get("brokenReferences")).isInstanceOf(java.util.List.class);
     }
 
@@ -33,5 +36,25 @@ class AiTraceRecordTests {
         trace.providerFailed(new IllegalStateException("timeout"));
 
         assertThat(trace.summary()).containsEntry("providerRequestSuccess", false).containsEntry("errorStage", "PROVIDER_CALL").containsEntry("finalStatus", "FAILED");
+    }
+
+    @Test
+    void fingerprintsStableAiInputWithoutSendingLocalDocumentId() throws Exception {
+        ParsedDocumentResponse first = new ParsedDocumentResponse("local-a", "same.docx", 12, 0, java.util.List.of());
+        ParsedDocumentResponse second = new ParsedDocumentResponse("local-b", "same.docx", 12, 0, java.util.List.of());
+        String firstInput = mapper.writeValueAsString(FaultSemanticAiInput.from(first));
+        String secondInput = mapper.writeValueAsString(FaultSemanticAiInput.from(second));
+        AiTraceRecord firstTrace = new AiTraceRecord(true, true, "request-a", "WORD", "same.docx");
+        AiTraceRecord secondTrace = new AiTraceRecord(true, true, "request-b", "WORD", "same.docx");
+        firstTrace.localDocument(first.documentId()); secondTrace.localDocument(second.documentId());
+        firstTrace.requestContext("qwen3.8-max", "medium", null, "PT300S", "semantic-draft-v2.5");
+        secondTrace.requestContext("qwen3.8-max", "medium", null, "PT300S", "semantic-draft-v2.5");
+        firstTrace.requestPayload("system", "user " + firstInput, firstInput, "schema");
+        secondTrace.requestPayload("system", "user " + secondInput, secondInput, "schema");
+
+        assertThat(firstInput).isEqualTo(secondInput).doesNotContain("documentId", "local-a", "local-b");
+        assertThat(firstTrace.summary()).containsEntry("localDocumentId", "local-a").containsEntry("localDocumentIdSentToAi", false);
+        assertThat(firstTrace.summary().get("semanticInputFingerprint")).isEqualTo(secondTrace.summary().get("semanticInputFingerprint"));
+        assertThat(firstTrace.summary().get("providerRequestFingerprint")).isEqualTo(secondTrace.summary().get("providerRequestFingerprint"));
     }
 }

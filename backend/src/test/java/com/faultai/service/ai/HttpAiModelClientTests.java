@@ -102,7 +102,9 @@ class HttpAiModelClientTests {
             assertThat(request.at("/text/format/type").asText()).isEqualTo("json_schema");
             assertThat(request.at("/text/format/schema/properties/steps").isMissingNode()).isFalse();
             assertThat(request.at("/input/0/content/0/text").asText()).isEqualTo("system text");
-            assertThat(request.at("/input/1/content/0/text").asText()).contains("prefix").contains("sample.docx");
+            assertThat(request.at("/input/1/content/0/text").asText())
+                    .contains("prefix").contains("sample.docx")
+                    .doesNotContain("documentId", "\"doc\"");
         } finally {
             server.stop(0);
         }
