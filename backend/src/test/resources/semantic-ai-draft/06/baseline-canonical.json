@@ -1,0 +1,1136 @@
+{
+  "documentSummary": {
+    "faultCode": "T06-01",
+    "faultDescription": "信号处理链路异常"
+  },
+  "entryStepId": "CSTEP-STEP-T0-R2-C2",
+  "steps": [
+    {
+      "id": "CSTEP-STEP-T0-R2-C2",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "信号输入端；用示波器观察输入波形",
+        "components": [
+          {
+            "type": "subject",
+            "text": "信号输入端",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r2-c1",
+                "sourceText": "信号输入端"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "用示波器观察输入波形",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r2-c2",
+                "sourceText": "用示波器观察输入波形"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "questionText": "幅值2V±0.2V",
+        "sourceQuestion": null,
+        "criterion": "幅值2V±0.2V"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R2-C2-B0",
+          "condition": "波形正常",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R3-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c4",
+              "sourceText": "波形正常：检查滤波模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R2-C2-B1",
+          "condition": "无波形",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R5-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c5",
+              "sourceText": "无波形：检查前级线缆"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "信号输入端"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "用示波器观察输入波形"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "幅值2V±0.2V"
+        },
+        {
+          "cellId": "t0-r2-c4",
+          "sourceText": "波形正常：检查滤波模块"
+        },
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "无波形：检查前级线缆"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "derived": true,
+      "derivation": {
+        "type": "transitionAction",
+        "baseStepId": "CSTEP-STEP-T0-R2-C2",
+        "sourceBranchId": "SBRANCH-STEP-T0-R5-C2-B0",
+        "transitionAction": "恢复连接",
+        "sourceRefs": [
+          {
+            "cellId": "t0-r5-c4",
+            "sourceText": "恢复连接后检查信号输入端"
+          }
+        ]
+      },
+      "action": {
+        "text": "恢复连接；信号输入端；用示波器观察输入波形",
+        "components": [
+          {
+            "type": "transitionAction",
+            "text": "恢复连接",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r5-c4",
+                "sourceText": "恢复连接后检查信号输入端"
+              }
+            ]
+          },
+          {
+            "type": "subject",
+            "text": "信号输入端",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r2-c1",
+                "sourceText": "信号输入端"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "用示波器观察输入波形",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r2-c2",
+                "sourceText": "用示波器观察输入波形"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "questionText": "幅值2V±0.2V",
+        "sourceQuestion": null,
+        "criterion": "幅值2V±0.2V"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd-B0",
+          "condition": "波形正常",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R3-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c4",
+              "sourceText": "波形正常：检查滤波模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd-B1",
+          "condition": "无波形",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R5-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c5",
+              "sourceText": "无波形：检查前级线缆"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "信号输入端"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "用示波器观察输入波形"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "幅值2V±0.2V"
+        },
+        {
+          "cellId": "t0-r2-c4",
+          "sourceText": "波形正常：检查滤波模块"
+        },
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "无波形：检查前级线缆"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R3-C2",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "滤波模块；观察模块输出波形",
+        "components": [
+          {
+            "type": "subject",
+            "text": "滤波模块",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r3-c1",
+                "sourceText": "滤波模块"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "观察模块输出波形",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r3-c2",
+                "sourceText": "观察模块输出波形"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "questionText": "无明显失真",
+        "sourceQuestion": null,
+        "criterion": "无明显失真"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-B0",
+          "condition": "正弦波",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R4-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c4",
+              "sourceText": "正弦波：检查放大模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-B1",
+          "condition": "削顶",
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R3-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c5",
+              "sourceText": "削顶：更换滤波模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-B2",
+          "condition": "杂波明显",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R6-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c6",
+              "sourceText": "杂波明显：检查接地"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "观察模块输出波形"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "无明显失真"
+        },
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "正弦波：检查放大模块"
+        },
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "削顶：更换滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c6",
+          "sourceText": "杂波明显：检查接地"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "derived": true,
+      "derivation": {
+        "type": "transitionAction",
+        "baseStepId": "CSTEP-STEP-T0-R3-C2",
+        "sourceBranchId": "SBRANCH-STEP-T0-R6-C2-B1",
+        "transitionAction": "重新紧固",
+        "sourceRefs": [
+          {
+            "cellId": "t0-r6-c5",
+            "sourceText": "接地松动：重新紧固后检查滤波模块输出"
+          }
+        ]
+      },
+      "action": {
+        "text": "重新紧固；滤波模块；观察模块输出波形",
+        "components": [
+          {
+            "type": "transitionAction",
+            "text": "重新紧固",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r6-c5",
+                "sourceText": "接地松动：重新紧固后检查滤波模块输出"
+              }
+            ]
+          },
+          {
+            "type": "subject",
+            "text": "滤波模块",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r3-c1",
+                "sourceText": "滤波模块"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "观察模块输出波形",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r3-c2",
+                "sourceText": "观察模块输出波形"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "questionText": "无明显失真",
+        "sourceQuestion": null,
+        "criterion": "无明显失真"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654-B0",
+          "condition": "正弦波",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R4-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c4",
+              "sourceText": "正弦波：检查放大模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654-B1",
+          "condition": "削顶",
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R3-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c5",
+              "sourceText": "削顶：更换滤波模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654-B2",
+          "condition": "杂波明显",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R6-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c6",
+              "sourceText": "杂波明显：检查接地"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "观察模块输出波形"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "无明显失真"
+        },
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "正弦波：检查放大模块"
+        },
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "削顶：更换滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c6",
+          "sourceText": "杂波明显：检查接地"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R4-C2",
+      "sourceLogicalStepId": "STEP-T0-R4-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "放大模块；测量输出功率",
+        "components": [
+          {
+            "type": "subject",
+            "text": "放大模块",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r4-c1",
+                "sourceText": "放大模块"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "测量输出功率",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r4-c2",
+                "sourceText": "测量输出功率"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "questionText": "≥10W",
+        "sourceQuestion": null,
+        "criterion": "≥10W"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R4-C2-B0",
+          "condition": "达到要求",
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R4-C2-B0",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c4",
+              "sourceText": "达到要求：链路工作正常"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R4-C2-B1",
+          "condition": "不足10W",
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R4-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c5",
+              "sourceText": "不足10W：更换放大模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c1",
+          "sourceText": "放大模块"
+        },
+        {
+          "cellId": "t0-r4-c2",
+          "sourceText": "测量输出功率"
+        },
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "≥10W"
+        },
+        {
+          "cellId": "t0-r4-c4",
+          "sourceText": "达到要求：链路工作正常"
+        },
+        {
+          "cellId": "t0-r4-c5",
+          "sourceText": "不足10W：更换放大模块"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R5-C2",
+      "sourceLogicalStepId": "STEP-T0-R5-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "前级线缆；检查线缆连接并测量通断",
+        "components": [
+          {
+            "type": "subject",
+            "text": "前级线缆",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r5-c1",
+                "sourceText": "前级线缆"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "检查线缆连接并测量通断",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r5-c2",
+                "sourceText": "检查线缆连接并测量通断"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "questionText": "连接可靠、导通",
+        "sourceQuestion": null,
+        "criterion": "连接可靠、导通"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R5-C2-B0",
+          "condition": "连接可靠、导通",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r5-c4",
+              "sourceText": "恢复连接后检查信号输入端"
+            }
+          ],
+          "confidence": 0.9,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R5-C2-B1",
+          "condition": "线缆断路",
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R5-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r5-c5",
+              "sourceText": "线缆断路：更换线缆"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r5-c1",
+          "sourceText": "前级线缆"
+        },
+        {
+          "cellId": "t0-r5-c2",
+          "sourceText": "检查线缆连接并测量通断"
+        },
+        {
+          "cellId": "t0-r5-c3",
+          "sourceText": "连接可靠、导通"
+        },
+        {
+          "cellId": "t0-r5-c4",
+          "sourceText": "恢复连接后检查信号输入端"
+        },
+        {
+          "cellId": "t0-r5-c5",
+          "sourceText": "线缆断路：更换线缆"
+        }
+      ],
+      "confidence": 0.9,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R6-C2",
+      "sourceLogicalStepId": "STEP-T0-R6-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "接地；检查接地点紧固状态",
+        "components": [
+          {
+            "type": "subject",
+            "text": "接地",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r6-c1",
+                "sourceText": "接地"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "检查接地点紧固状态",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r6-c2",
+                "sourceText": "检查接地点紧固状态"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "questionText": "接触可靠",
+        "sourceQuestion": null,
+        "criterion": "接触可靠"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R6-C2-B0",
+          "condition": "接触可靠",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R3-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r6-c4",
+              "sourceText": "重新检查滤波模块输出"
+            }
+          ],
+          "confidence": 0.9,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R6-C2-B1",
+          "condition": "接地松动",
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r6-c5",
+              "sourceText": "接地松动：重新紧固后检查滤波模块输出"
+            }
+          ],
+          "confidence": 0.9,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r6-c1",
+          "sourceText": "接地"
+        },
+        {
+          "cellId": "t0-r6-c2",
+          "sourceText": "检查接地点紧固状态"
+        },
+        {
+          "cellId": "t0-r6-c3",
+          "sourceText": "接触可靠"
+        },
+        {
+          "cellId": "t0-r6-c4",
+          "sourceText": "重新检查滤波模块输出"
+        },
+        {
+          "cellId": "t0-r6-c5",
+          "sourceText": "接地松动：重新紧固后检查滤波模块输出"
+        }
+      ],
+      "confidence": 0.9,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    }
+  ],
+  "ends": [
+    {
+      "id": "CEND-STEP-T0-R3-C2-B1",
+      "actionText": "更换滤波模块",
+      "components": [
+        {
+          "type": "endText",
+          "text": "更换滤波模块",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c5",
+              "sourceText": "削顶：更换滤波模块"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R3-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "削顶：更换滤波模块"
+        }
+      ]
+    },
+    {
+      "id": "CEND-STEP-T0-R4-C2-B0",
+      "actionText": "链路工作正常",
+      "components": [
+        {
+          "type": "endText",
+          "text": "链路工作正常",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c4",
+              "sourceText": "达到要求：链路工作正常"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R4-C2-B0",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c4",
+          "sourceText": "达到要求：链路工作正常"
+        }
+      ]
+    },
+    {
+      "id": "CEND-STEP-T0-R4-C2-B1",
+      "actionText": "更换放大模块",
+      "components": [
+        {
+          "type": "endText",
+          "text": "更换放大模块",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c5",
+              "sourceText": "不足10W：更换放大模块"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R4-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c5",
+          "sourceText": "不足10W：更换放大模块"
+        }
+      ]
+    },
+    {
+      "id": "CEND-STEP-T0-R5-C2-B1",
+      "actionText": "更换线缆",
+      "components": [
+        {
+          "type": "endText",
+          "text": "更换线缆",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r5-c5",
+              "sourceText": "线缆断路：更换线缆"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R5-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r5-c5",
+          "sourceText": "线缆断路：更换线缆"
+        }
+      ]
+    }
+  ],
+  "issues": [],
+  "sourceMap": [
+    {
+      "canonicalId": "CEND-STEP-T0-R3-C2-B1",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R3-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "削顶：更换滤波模块"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CEND-STEP-T0-R4-C2-B0",
+      "sourceLogicalStepId": "STEP-T0-R4-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R4-C2-B0",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c4",
+          "sourceText": "达到要求：链路工作正常"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CEND-STEP-T0-R4-C2-B1",
+      "sourceLogicalStepId": "STEP-T0-R4-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R4-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c5",
+          "sourceText": "不足10W：更换放大模块"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CEND-STEP-T0-R5-C2-B1",
+      "sourceLogicalStepId": "STEP-T0-R5-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R5-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r5-c5",
+          "sourceText": "线缆断路：更换线缆"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R2-C2",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "信号输入端"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "用示波器观察输入波形"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "幅值2V±0.2V"
+        },
+        {
+          "cellId": "t0-r2-c4",
+          "sourceText": "波形正常：检查滤波模块"
+        },
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "无波形：检查前级线缆"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R5-C2-B0",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "信号输入端"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "用示波器观察输入波形"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "幅值2V±0.2V"
+        },
+        {
+          "cellId": "t0-r2-c4",
+          "sourceText": "波形正常：检查滤波模块"
+        },
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "无波形：检查前级线缆"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R3-C2",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "观察模块输出波形"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "无明显失真"
+        },
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "正弦波：检查放大模块"
+        },
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "削顶：更换滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c6",
+          "sourceText": "杂波明显：检查接地"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R6-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "观察模块输出波形"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "无明显失真"
+        },
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "正弦波：检查放大模块"
+        },
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "削顶：更换滤波模块"
+        },
+        {
+          "cellId": "t0-r3-c6",
+          "sourceText": "杂波明显：检查接地"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R4-C2",
+      "sourceLogicalStepId": "STEP-T0-R4-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c1",
+          "sourceText": "放大模块"
+        },
+        {
+          "cellId": "t0-r4-c2",
+          "sourceText": "测量输出功率"
+        },
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "≥10W"
+        },
+        {
+          "cellId": "t0-r4-c4",
+          "sourceText": "达到要求：链路工作正常"
+        },
+        {
+          "cellId": "t0-r4-c5",
+          "sourceText": "不足10W：更换放大模块"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R5-C2",
+      "sourceLogicalStepId": "STEP-T0-R5-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r5-c1",
+          "sourceText": "前级线缆"
+        },
+        {
+          "cellId": "t0-r5-c2",
+          "sourceText": "检查线缆连接并测量通断"
+        },
+        {
+          "cellId": "t0-r5-c3",
+          "sourceText": "连接可靠、导通"
+        },
+        {
+          "cellId": "t0-r5-c4",
+          "sourceText": "恢复连接后检查信号输入端"
+        },
+        {
+          "cellId": "t0-r5-c5",
+          "sourceText": "线缆断路：更换线缆"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R6-C2",
+      "sourceLogicalStepId": "STEP-T0-R6-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r6-c1",
+          "sourceText": "接地"
+        },
+        {
+          "cellId": "t0-r6-c2",
+          "sourceText": "检查接地点紧固状态"
+        },
+        {
+          "cellId": "t0-r6-c3",
+          "sourceText": "接触可靠"
+        },
+        {
+          "cellId": "t0-r6-c4",
+          "sourceText": "重新检查滤波模块输出"
+        },
+        {
+          "cellId": "t0-r6-c5",
+          "sourceText": "接地松动：重新紧固后检查滤波模块输出"
+        }
+      ]
+    }
+  ],
+  "fingerprint": "entry=CSTEP-STEP-T0-R2-C2\nsteps=CSTEP-STEP-T0-R2-C2|base|choice|波形正常->step:CSTEP-STEP-T0-R3-C2,无波形->step:CSTEP-STEP-T0-R5-C2\nCSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd|derived|choice|波形正常->step:CSTEP-STEP-T0-R3-C2,无波形->step:CSTEP-STEP-T0-R5-C2\nCSTEP-STEP-T0-R3-C2|base|choice|正弦波->step:CSTEP-STEP-T0-R4-C2,削顶->end:CEND-STEP-T0-R3-C2-B1,杂波明显->step:CSTEP-STEP-T0-R6-C2\nCSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654|derived|choice|正弦波->step:CSTEP-STEP-T0-R4-C2,削顶->end:CEND-STEP-T0-R3-C2-B1,杂波明显->step:CSTEP-STEP-T0-R6-C2\nCSTEP-STEP-T0-R4-C2|base|yesNo|达到要求->end:CEND-STEP-T0-R4-C2-B0,不足10W->end:CEND-STEP-T0-R4-C2-B1\nCSTEP-STEP-T0-R5-C2|base|yesNo|连接可靠、导通->step:CSTEP-STEP-T0-R2-C2-DERIVED-aaf3d4a75fcd,线缆断路->end:CEND-STEP-T0-R5-C2-B1\nCSTEP-STEP-T0-R6-C2|base|yesNo|接触可靠->step:CSTEP-STEP-T0-R3-C2,接地松动->step:CSTEP-STEP-T0-R3-C2-DERIVED-f1f510367654\nends=CEND-STEP-T0-R3-C2-B1,CEND-STEP-T0-R4-C2-B0,CEND-STEP-T0-R4-C2-B1,CEND-STEP-T0-R5-C2-B1",
+  "status": "READY",
+  "reviewIssues": []
+}

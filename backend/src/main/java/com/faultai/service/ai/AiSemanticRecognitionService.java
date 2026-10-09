@@ -11,6 +11,7 @@ import com.faultai.dto.semantic.FaultSemanticDraft;
 import com.faultai.dto.semantic.LogicalStep;
 import com.faultai.dto.semantic.RecognitionResponse;
 import com.faultai.dto.semantic.SemanticIssue;
+import com.faultai.dto.semantic.ai.FaultSemanticAiDraft;
 import com.faultai.service.canonical.CanonicalBuildException;
 import com.faultai.service.canonical.CanonicalFaultFlowBuilder;
 import com.faultai.service.faultdraft.FaultIsolationDraftBuildException;
@@ -35,6 +36,7 @@ public class AiSemanticRecognitionService {
     private final FaultIsolationDraftBuilder faultIsolationDraftBuilder;
     private final PromptProvider promptProvider;
     private final AiTraceProperties traceProperties;
+    private final SemanticDraftExpander semanticDraftExpander = new SemanticDraftExpander();
 
     public AiSemanticRecognitionService(
             AiModelClient aiModelClient,
@@ -74,22 +76,36 @@ public class AiSemanticRecognitionService {
         trace.json("Word Parse Result", document, objectMapper);
         timing.inputPreparation((System.nanoTime() - inputPreparationStartedAt) / 1_000_000);
         String rawResponse = null;
+        boolean minimalMode = properties.getSemanticMode() == AiProperties.SemanticMode.MINIMAL;
+        aiTrace.semanticMode(minimalMode ? "minimal" : "legacy");
+        trace.line("SEMANTIC_MODE=" + (minimalMode ? "minimal" : "legacy"));
         try {
-            rawResponse = aiModelClient.recognize(promptProvider.tablePrompt(), document);
+            rawResponse = minimalMode
+                    ? aiModelClient.recognizeMinimal(promptProvider.minimalTablePrompt(), document)
+                    : aiModelClient.recognize(promptProvider.tablePrompt(), document);
             trace.stage(4, "RAW_AI_RESPONSE");
-            if (aiTrace.rawEnabled()) trace.line("rawModelResponse:\n" + rawResponse);
+            if (aiTrace.rawEnabled()) trace.line((minimalMode ? "MINIMAL_AI_RESPONSE:\n" : "rawModelResponse:\n") + rawResponse);
             else trace.line("rawModelResponse omitted because AI_TRACE_RAW_ENABLED=false.");
             trace.stage(5, "JSON_PARSE_SCHEMA_VALIDATION");
             long responseParseStartedAt = System.nanoTime();
             FaultSemanticDraft beforeNormalize;
+            Object parsedResponse;
             try {
-                beforeNormalize = objectMapper.readValue(rawResponse, FaultSemanticDraft.class);
+                parsedResponse = minimalMode
+                        ? objectMapper.readValue(rawResponse, FaultSemanticAiDraft.class)
+                        : objectMapper.readValue(rawResponse, FaultSemanticDraft.class);
                 long responseParseMs = (System.nanoTime() - responseParseStartedAt) / 1_000_000;
                 timing.aiResponseParse(responseParseMs);
                 aiTrace.responseJsonParse(true, responseParseMs);
-                aiTrace.inspectWordIds(objectMapper.readTree(rawResponse));
-                aiTrace.semanticStepsEmpty(beforeNormalize.steps() == null || beforeNormalize.steps().isEmpty());
-                traceUnknownSemanticIssueCodes(aiTrace, beforeNormalize);
+                if (minimalMode) {
+                    FaultSemanticAiDraft minimalDraft = (FaultSemanticAiDraft) parsedResponse;
+                    aiTrace.semanticStepsEmpty(minimalDraft.steps() == null || minimalDraft.steps().isEmpty());
+                } else {
+                    FaultSemanticDraft legacyDraft = (FaultSemanticDraft) parsedResponse;
+                    aiTrace.inspectWordIds(objectMapper.readTree(rawResponse));
+                    aiTrace.semanticStepsEmpty(legacyDraft.steps() == null || legacyDraft.steps().isEmpty());
+                    traceUnknownSemanticIssueCodes(aiTrace, legacyDraft);
+                }
                 trace.line("raw JSON valid=true");
             } catch (Exception exception) {
                 long responseParseMs = (System.nanoTime() - responseParseStartedAt) / 1_000_000;
@@ -98,8 +114,20 @@ public class AiSemanticRecognitionService {
                 throw exception;
             }
             trace.line("DTO deserialization=true\nSchema validation=provider structured-output constraint accepted; local structural validation follows.");
-            trace.stage(6, "SEMANTIC_DRAFT_BEFORE_STABLE_ID_NORMALIZE");
-            trace.json("Semantic Draft Before Stable-ID Normalize", beforeNormalize, objectMapper);
+            if (minimalMode) {
+                long expandStartedAt = System.nanoTime();
+                try {
+                    beforeNormalize = semanticDraftExpander.expand((FaultSemanticAiDraft) parsedResponse, document);
+                } finally {
+                    timing.semanticExpand((System.nanoTime() - expandStartedAt) / 1_000_000);
+                }
+                trace.stage(6, "SEMANTIC_EXPAND");
+                trace.json("SEMANTIC_EXPANDED_DRAFT", beforeNormalize, objectMapper);
+            } else {
+                beforeNormalize = (FaultSemanticDraft) parsedResponse;
+                trace.stage(6, "SEMANTIC_DRAFT_BEFORE_STABLE_ID_NORMALIZE");
+                trace.json("Semantic Draft Before Stable-ID Normalize", beforeNormalize, objectMapper);
+            }
             long stableIdStartedAt = System.nanoTime();
             FaultSemanticDraft draft;
             try {
@@ -187,6 +215,10 @@ public class AiSemanticRecognitionService {
             return new RecognitionResponse(draft, "structured", note, rawResponse, topologyFingerprint.create(draft), semanticStatus,
                     faultIsolationDraft, faultIsolationDraftStatus, faultIsolationDraftIssues, canonicalFlow, canonicalStatus, canonicalIssues,
                     validation.issueSummaries(), trace.requestId(), trace.fileName(), timing.snapshot());
+        } catch (InvalidSemanticAiDraftException exception) {
+            aiTrace.fail("SEMANTIC_EXPAND", exception);
+            trace.line("SEMANTIC_RESULT_STATUS=FAILED\nSEMANTIC_EXPAND failed: " + String.join("\n", exception.errors()));
+            throw new InvalidSemanticDraftException("AI 最小语义结果无法展开。", rawResponse, exception.errors(), exception);
         } catch (InvalidSemanticDraftException exception) {
             aiTrace.fail("SEMANTIC_BUILD", exception);
             trace.line("SEMANTIC_RESULT_STATUS=FAILED reviewIssueCount=0 fatalIssueCount=" + exception.getIssues().size() + "\nRecognition failed: " + exception.getMessage());

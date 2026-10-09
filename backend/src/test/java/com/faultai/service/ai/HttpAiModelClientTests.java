@@ -8,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -105,6 +106,48 @@ class HttpAiModelClientTests {
             assertThat(request.at("/input/1/content/0/text").asText())
                     .contains("prefix").contains("sample.docx")
                     .doesNotContain("documentId", "\"doc\"");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void minimalUsesIndependentSchemaWithTheSameInputAndModelParameters() throws Exception {
+        ArrayBlockingQueue<String> requests = new ArrayBlockingQueue<>(2);
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/dashscope.aliyuncs.com/chat/completions", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{\"choices\":[{\"message\":{\"content\":\"{}\"}}]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        try {
+            AiProperties properties = new AiProperties();
+            properties.getText().setBaseUrl("http://localhost:" + server.getAddress().getPort() + "/dashscope.aliyuncs.com");
+            properties.getText().setApiKey("test-key");
+            properties.getText().setModel("same-model");
+            properties.getText().setReasoningEffort("medium");
+            HttpAiModelClient localClient = new HttpAiModelClient(properties, objectMapper);
+            ParsedDocumentResponse document = new ParsedDocumentResponse("local-id", "sample.docx", 15, 0, List.of());
+            PromptDefinition prompt = new PromptDefinition("test", "system", "document {{documentJson}}");
+
+            localClient.recognize(prompt, document);
+            localClient.recognizeMinimal(prompt, document);
+
+            var legacy = objectMapper.readTree(requests.poll(2, TimeUnit.SECONDS));
+            var minimal = objectMapper.readTree(requests.poll(2, TimeUnit.SECONDS));
+            assertThat(legacy.path("model")).isEqualTo(minimal.path("model"));
+            assertThat(legacy.path("reasoning_effort").asText()).isEqualTo("medium");
+            assertThat(minimal.path("reasoning_effort")).isEqualTo(legacy.path("reasoning_effort"));
+            assertThat(minimal.path("temperature")).isEqualTo(legacy.path("temperature"));
+            assertThat(minimal.path("messages")).isEqualTo(legacy.path("messages"));
+            assertThat(minimal.path("messages").toString()).doesNotContain("local-id");
+            assertThat(legacy.at("/response_format/json_schema/name").asText()).isEqualTo("fault_semantic_draft");
+            assertThat(minimal.at("/response_format/json_schema/name").asText()).isEqualTo("fault_semantic_ai_draft");
+            assertThat(legacy.at("/response_format/json_schema/schema")).isEqualTo(FaultSemanticDraftSchema.json(objectMapper));
+            assertThat(minimal.at("/response_format/json_schema/schema")).isEqualTo(FaultSemanticAiDraftSchema.json(objectMapper));
         } finally {
             server.stop(0);
         }

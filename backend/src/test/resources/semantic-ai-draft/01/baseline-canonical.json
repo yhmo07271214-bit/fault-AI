@@ -1,0 +1,543 @@
+{
+  "documentSummary": {
+    "faultCode": "T01-01",
+    "faultDescription": "设备无法正常上电"
+  },
+  "entryStepId": "CSTEP-STEP-T0-R1-C2",
+  "steps": [
+    {
+      "id": "CSTEP-STEP-T0-R1-C2",
+      "sourceLogicalStepId": "STEP-T0-R1-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "控制机柜输入电源；使用万用表测量 L1-L2、L2-L3、L1-L3 线电压",
+        "components": [
+          {
+            "type": "subject",
+            "text": "控制机柜输入电源",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r1-c1",
+                "sourceText": "控制机柜输入电源"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "使用万用表测量 L1-L2、L2-L3、L1-L3 线电压",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r1-c2",
+                "sourceText": "使用万用表测量 L1-L2、L2-L3、L1-L3 线电压"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "questionText": "380V±10%",
+        "sourceQuestion": null,
+        "criterion": "380V±10%"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R1-C2-B0",
+          "condition": null,
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R2-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c4",
+              "sourceText": "检查主电源指示灯"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R1-C2-B1",
+          "condition": null,
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R1-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c5",
+              "sourceText": "检查配电柜供电"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c1",
+          "sourceText": "控制机柜输入电源"
+        },
+        {
+          "cellId": "t0-r1-c2",
+          "sourceText": "使用万用表测量 L1-L2、L2-L3、L1-L3 线电压"
+        },
+        {
+          "cellId": "t0-r1-c3",
+          "sourceText": "380V±10%"
+        },
+        {
+          "cellId": "t0-r1-c4",
+          "sourceText": "检查主电源指示灯"
+        },
+        {
+          "cellId": "t0-r1-c5",
+          "sourceText": "检查配电柜供电"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R2-C2",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "主电源指示灯；观察机柜面板主电源指示灯状态",
+        "components": [
+          {
+            "type": "subject",
+            "text": "主电源指示灯",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r2-c1",
+                "sourceText": "主电源指示灯"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "观察机柜面板主电源指示灯状态",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r2-c2",
+                "sourceText": "观察机柜面板主电源指示灯状态"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "questionText": "绿色常亮",
+        "sourceQuestion": null,
+        "criterion": "绿色常亮"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R2-C2-B0",
+          "condition": null,
+          "target": {
+            "type": "step",
+            "id": "CSTEP-STEP-T0-R3-C2",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c4",
+              "sourceText": "检查24V电源模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R2-C2-B1",
+          "condition": null,
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R2-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c5",
+              "sourceText": "更换主电源模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "主电源指示灯"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "观察机柜面板主电源指示灯状态"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "绿色常亮"
+        },
+        {
+          "cellId": "t0-r2-c4",
+          "sourceText": "检查24V电源模块"
+        },
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "更换主电源模块"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    },
+    {
+      "id": "CSTEP-STEP-T0-R3-C2",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "derived": false,
+      "derivation": null,
+      "action": {
+        "text": "24V电源模块；测量模块输出端电压",
+        "components": [
+          {
+            "type": "subject",
+            "text": "24V电源模块",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r3-c1",
+                "sourceText": "24V电源模块"
+              }
+            ]
+          },
+          {
+            "type": "action",
+            "text": "测量模块输出端电压",
+            "sourceRefs": [
+              {
+                "cellId": "t0-r3-c2",
+                "sourceText": "测量模块输出端电压"
+              }
+            ]
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "questionText": "24V±1V",
+        "sourceQuestion": null,
+        "criterion": "24V±1V"
+      },
+      "branches": [
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-B0",
+          "condition": null,
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R3-C2-B0",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c4",
+              "sourceText": "设备上电正常"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        },
+        {
+          "id": "CBRANCH-CSTEP-STEP-T0-R3-C2-B1",
+          "condition": null,
+          "target": {
+            "type": "end",
+            "id": "CEND-STEP-T0-R3-C2-B1",
+            "candidateTargets": []
+          },
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c5",
+              "sourceText": "更换24V电源模块"
+            }
+          ],
+          "confidence": 0.95,
+          "reviewStatus": "READY",
+          "reviewIssues": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "24V电源模块"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "测量模块输出端电压"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "24V±1V"
+        },
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "设备上电正常"
+        },
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "更换24V电源模块"
+        }
+      ],
+      "confidence": 0.95,
+      "reviewStatus": "READY",
+      "reviewIssues": []
+    }
+  ],
+  "ends": [
+    {
+      "id": "CEND-STEP-T0-R1-C2-B1",
+      "actionText": "检查配电柜供电",
+      "components": [
+        {
+          "type": "endText",
+          "text": "检查配电柜供电",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c5",
+              "sourceText": "检查配电柜供电"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R1-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c5",
+          "sourceText": "检查配电柜供电"
+        }
+      ]
+    },
+    {
+      "id": "CEND-STEP-T0-R2-C2-B1",
+      "actionText": "更换主电源模块",
+      "components": [
+        {
+          "type": "endText",
+          "text": "更换主电源模块",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c5",
+              "sourceText": "更换主电源模块"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R2-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "更换主电源模块"
+        }
+      ]
+    },
+    {
+      "id": "CEND-STEP-T0-R3-C2-B0",
+      "actionText": "设备上电正常",
+      "components": [
+        {
+          "type": "endText",
+          "text": "设备上电正常",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c4",
+              "sourceText": "设备上电正常"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R3-C2-B0",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "设备上电正常"
+        }
+      ]
+    },
+    {
+      "id": "CEND-STEP-T0-R3-C2-B1",
+      "actionText": "更换24V电源模块",
+      "components": [
+        {
+          "type": "endText",
+          "text": "更换24V电源模块",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c5",
+              "sourceText": "更换24V电源模块"
+            }
+          ]
+        }
+      ],
+      "sourceBranchId": "SBRANCH-STEP-T0-R3-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "更换24V电源模块"
+        }
+      ]
+    }
+  ],
+  "issues": [],
+  "sourceMap": [
+    {
+      "canonicalId": "CEND-STEP-T0-R1-C2-B1",
+      "sourceLogicalStepId": "STEP-T0-R1-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R1-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c5",
+          "sourceText": "检查配电柜供电"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CEND-STEP-T0-R2-C2-B1",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R2-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "更换主电源模块"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CEND-STEP-T0-R3-C2-B0",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R3-C2-B0",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "设备上电正常"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CEND-STEP-T0-R3-C2-B1",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "sourceBranchId": "SBRANCH-STEP-T0-R3-C2-B1",
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "更换24V电源模块"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R1-C2",
+      "sourceLogicalStepId": "STEP-T0-R1-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c1",
+          "sourceText": "控制机柜输入电源"
+        },
+        {
+          "cellId": "t0-r1-c2",
+          "sourceText": "使用万用表测量 L1-L2、L2-L3、L1-L3 线电压"
+        },
+        {
+          "cellId": "t0-r1-c3",
+          "sourceText": "380V±10%"
+        },
+        {
+          "cellId": "t0-r1-c4",
+          "sourceText": "检查主电源指示灯"
+        },
+        {
+          "cellId": "t0-r1-c5",
+          "sourceText": "检查配电柜供电"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R2-C2",
+      "sourceLogicalStepId": "STEP-T0-R2-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "主电源指示灯"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "观察机柜面板主电源指示灯状态"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "绿色常亮"
+        },
+        {
+          "cellId": "t0-r2-c4",
+          "sourceText": "检查24V电源模块"
+        },
+        {
+          "cellId": "t0-r2-c5",
+          "sourceText": "更换主电源模块"
+        }
+      ]
+    },
+    {
+      "canonicalId": "CSTEP-STEP-T0-R3-C2",
+      "sourceLogicalStepId": "STEP-T0-R3-C2",
+      "sourceBranchId": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "24V电源模块"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "测量模块输出端电压"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "24V±1V"
+        },
+        {
+          "cellId": "t0-r3-c4",
+          "sourceText": "设备上电正常"
+        },
+        {
+          "cellId": "t0-r3-c5",
+          "sourceText": "更换24V电源模块"
+        }
+      ]
+    }
+  ],
+  "fingerprint": "entry=CSTEP-STEP-T0-R1-C2\nsteps=CSTEP-STEP-T0-R1-C2|base|yesNo|null->step:CSTEP-STEP-T0-R2-C2,null->end:CEND-STEP-T0-R1-C2-B1\nCSTEP-STEP-T0-R2-C2|base|yesNo|null->step:CSTEP-STEP-T0-R3-C2,null->end:CEND-STEP-T0-R2-C2-B1\nCSTEP-STEP-T0-R3-C2|base|yesNo|null->end:CEND-STEP-T0-R3-C2-B0,null->end:CEND-STEP-T0-R3-C2-B1\nends=CEND-STEP-T0-R1-C2-B1,CEND-STEP-T0-R2-C2-B1,CEND-STEP-T0-R3-C2-B0,CEND-STEP-T0-R3-C2-B1",
+  "status": "REVIEW_REQUIRED",
+  "reviewIssues": [
+    {
+      "code": "BRANCH_CONDITION_MISSING",
+      "severity": "blocking",
+      "message": "Step STEP-T0-R1-C2 的 Branch condition 缺失，需人工确认。",
+      "stepId": null,
+      "branchIndex": null,
+      "sourceRefs": []
+    }
+  ]
+}

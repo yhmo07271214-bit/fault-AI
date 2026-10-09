@@ -1,0 +1,232 @@
+{
+  "documentSummary": {
+    "faultCode": "T04-01",
+    "faultDescription": "控制板无响应"
+  },
+  "steps": [
+    {
+      "stepNo": 1,
+      "subject": {
+        "text": "机柜电源输入端",
+        "cellIds": [
+          "t0-r1-c1"
+        ]
+      },
+      "action": {
+        "text": "测量输入端交流电压",
+        "cellIds": [
+          "t0-r1-c2"
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "电压满足要求",
+        "cellIds": [
+          "t0-r1-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "电压满足要求",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 2,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r1-c3"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "无输入电压",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "检查外部供电",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r1-c3"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 2,
+      "subject": {
+        "text": "保险模块",
+        "cellIds": [
+          "t0-r2-c1"
+        ]
+      },
+      "action": {
+        "text": "检查保险丝通断及接触状态",
+        "cellIds": [
+          "t0-r2-c2"
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "保险正常",
+        "cellIds": [
+          "t0-r2-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "保险正常",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 3,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r2-c3"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "保险熔断",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "更换保险丝",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r2-c3"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 3,
+      "subject": {
+        "text": "控制板电源接口",
+        "cellIds": [
+          "t0-r3-c1"
+        ]
+      },
+      "action": {
+        "text": "测量控制板电源接口输出",
+        "cellIds": [
+          "t0-r3-c2"
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "有24V输出",
+        "cellIds": [
+          "t0-r3-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "有24V输出",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 4,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r3-c3"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "无输出",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "更换DC/DC模块",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r3-c3"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 4,
+      "subject": {
+        "text": "控制板状态灯",
+        "cellIds": [
+          "t0-r4-c1"
+        ]
+      },
+      "action": {
+        "text": "观察状态灯颜色及闪烁情况",
+        "cellIds": [
+          "t0-r4-c2"
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "question": null,
+        "criterion": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板",
+        "cellIds": [
+          "t0-r4-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "绿灯常亮",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "设备启动正常",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r4-c3"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "红灯常亮",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "更换控制板",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r4-c3"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    }
+  ]
+}

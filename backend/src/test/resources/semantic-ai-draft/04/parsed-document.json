@@ -1,0 +1,407 @@
+{
+  "documentId": "ef0e49b0-9565-4dbd-9901-851b2822d47a",
+  "fileName": "04_无步骤引用_隐式前后置关系.docx",
+  "fileSize": 37510,
+  "tableCount": 1,
+  "blocks": [
+    {
+      "blockId": "p-000",
+      "type": "paragraph",
+      "order": 0,
+      "text": "电源链路故障检查表"
+    },
+    {
+      "blockId": "p-001",
+      "type": "paragraph",
+      "order": 1,
+      "text": "故障代码：T04-01"
+    },
+    {
+      "blockId": "p-002",
+      "type": "paragraph",
+      "order": 2,
+      "text": "故障描述：控制板无响应"
+    },
+    {
+      "blockId": "t-000",
+      "type": "table",
+      "order": 3,
+      "tableIndex": 0,
+      "rowCount": 5,
+      "columnCount": 4,
+      "rows": [
+        {
+          "rowIndex": 0,
+          "cells": [
+            {
+              "cellId": "t0-r0-c0",
+              "rowIndex": 0,
+              "columnIndex": 0,
+              "text": "项目",
+              "paragraphs": [
+                "项目"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c1",
+              "rowIndex": 0,
+              "columnIndex": 1,
+              "text": "对象/部位",
+              "paragraphs": [
+                "对象/部位"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c2",
+              "rowIndex": 0,
+              "columnIndex": 2,
+              "text": "作业内容",
+              "paragraphs": [
+                "作业内容"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c3",
+              "rowIndex": 0,
+              "columnIndex": 3,
+              "text": "结果处理",
+              "paragraphs": [
+                "结果处理"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "cells": [
+            {
+              "cellId": "t0-r1-c0",
+              "rowIndex": 1,
+              "columnIndex": 0,
+              "text": "输入检查",
+              "paragraphs": [
+                "输入检查"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c1",
+              "rowIndex": 1,
+              "columnIndex": 1,
+              "text": "机柜电源输入端",
+              "paragraphs": [
+                "机柜电源输入端"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c2",
+              "rowIndex": 1,
+              "columnIndex": 2,
+              "text": "测量输入端交流电压",
+              "paragraphs": [
+                "测量输入端交流电压"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c3",
+              "rowIndex": 1,
+              "columnIndex": 3,
+              "text": "电压满足要求时检查保险模块；无输入电压时检查外部供电。",
+              "paragraphs": [
+                "电压满足要求时检查保险模块；无输入电压时检查外部供电。"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "cells": [
+            {
+              "cellId": "t0-r2-c0",
+              "rowIndex": 2,
+              "columnIndex": 0,
+              "text": "保险检查",
+              "paragraphs": [
+                "保险检查"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c1",
+              "rowIndex": 2,
+              "columnIndex": 1,
+              "text": "保险模块",
+              "paragraphs": [
+                "保险模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c2",
+              "rowIndex": 2,
+              "columnIndex": 2,
+              "text": "检查保险丝通断及接触状态",
+              "paragraphs": [
+                "检查保险丝通断及接触状态"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c3",
+              "rowIndex": 2,
+              "columnIndex": 3,
+              "text": "保险正常时检查控制板电源；保险熔断时更换保险丝。",
+              "paragraphs": [
+                "保险正常时检查控制板电源；保险熔断时更换保险丝。"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "cells": [
+            {
+              "cellId": "t0-r3-c0",
+              "rowIndex": 3,
+              "columnIndex": 0,
+              "text": "板卡供电",
+              "paragraphs": [
+                "板卡供电"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c1",
+              "rowIndex": 3,
+              "columnIndex": 1,
+              "text": "控制板电源接口",
+              "paragraphs": [
+                "控制板电源接口"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c2",
+              "rowIndex": 3,
+              "columnIndex": 2,
+              "text": "测量控制板电源接口输出",
+              "paragraphs": [
+                "测量控制板电源接口输出"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c3",
+              "rowIndex": 3,
+              "columnIndex": 3,
+              "text": "有24V输出时观察控制板状态灯；无输出时更换DC/DC模块。",
+              "paragraphs": [
+                "有24V输出时观察控制板状态灯；无输出时更换DC/DC模块。"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "cells": [
+            {
+              "cellId": "t0-r4-c0",
+              "rowIndex": 4,
+              "columnIndex": 0,
+              "text": "状态确认",
+              "paragraphs": [
+                "状态确认"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c1",
+              "rowIndex": 4,
+              "columnIndex": 1,
+              "text": "控制板状态灯",
+              "paragraphs": [
+                "控制板状态灯"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c2",
+              "rowIndex": 4,
+              "columnIndex": 2,
+              "text": "观察状态灯颜色及闪烁情况",
+              "paragraphs": [
+                "观察状态灯颜色及闪烁情况"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c3",
+              "rowIndex": 4,
+              "columnIndex": 3,
+              "text": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板。",
+              "paragraphs": [
+                "绿灯常亮表示设备启动正常；红灯常亮时更换控制板。"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "blockId": "p-003",
+      "type": "paragraph",
+      "order": 4,
+      "text": ""
+    }
+  ]
+}

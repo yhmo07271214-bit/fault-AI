@@ -1,0 +1,385 @@
+{
+  "documentSummary": {
+    "faultCode": "T04-01",
+    "faultDescription": "控制板无响应"
+  },
+  "steps": [
+    {
+      "id": null,
+      "aiLocalId": "S1",
+      "sourceStepLabel": "输入检查",
+      "subject": {
+        "text": "机柜电源输入端",
+        "evidence": [
+          {
+            "cellId": "t0-r1-c1",
+            "sourceText": "机柜电源输入端"
+          }
+        ]
+      },
+      "action": {
+        "text": "测量输入端交流电压",
+        "evidence": [
+          {
+            "cellId": "t0-r1-c2",
+            "sourceText": "测量输入端交流电压"
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "电压满足要求",
+        "evidence": [
+          {
+            "cellId": "t0-r1-c3",
+            "sourceText": "电压满足要求时检查保险模块；无输入电压时检查外部供电。"
+          }
+        ]
+      },
+      "branches": [
+        {
+          "condition": "电压满足要求",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepId": "S2",
+            "text": null,
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r1-c3",
+              "sourceText": "电压满足要求时检查保险模块"
+            }
+          ],
+          "confidence": 0.95,
+          "issues": []
+        },
+        {
+          "condition": "无输入电压",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepId": null,
+            "text": "检查外部供电",
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r1-c3",
+              "sourceText": "无输入电压时检查外部供电"
+            }
+          ],
+          "confidence": 0.95,
+          "issues": []
+        }
+      ],
+      "context": [
+        {
+          "role": "auxiliary",
+          "text": "输入检查",
+          "evidence": [
+            {
+              "cellId": "t0-r1-c0",
+              "sourceText": "输入检查"
+            }
+          ]
+        }
+      ],
+      "confidence": 0.95,
+      "issues": []
+    },
+    {
+      "id": null,
+      "aiLocalId": "S2",
+      "sourceStepLabel": "保险检查",
+      "subject": {
+        "text": "保险模块",
+        "evidence": [
+          {
+            "cellId": "t0-r2-c1",
+            "sourceText": "保险模块"
+          }
+        ]
+      },
+      "action": {
+        "text": "检查保险丝通断及接触状态",
+        "evidence": [
+          {
+            "cellId": "t0-r2-c2",
+            "sourceText": "检查保险丝通断及接触状态"
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "保险正常",
+        "evidence": [
+          {
+            "cellId": "t0-r2-c3",
+            "sourceText": "保险正常时检查控制板电源；保险熔断时更换保险丝。"
+          }
+        ]
+      },
+      "branches": [
+        {
+          "condition": "保险正常",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepId": "S3",
+            "text": null,
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r2-c3",
+              "sourceText": "保险正常时检查控制板电源"
+            }
+          ],
+          "confidence": 0.95,
+          "issues": []
+        },
+        {
+          "condition": "保险熔断",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepId": null,
+            "text": "更换保险丝",
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r2-c3",
+              "sourceText": "保险熔断时更换保险丝"
+            }
+          ],
+          "confidence": 0.95,
+          "issues": []
+        }
+      ],
+      "context": [
+        {
+          "role": "auxiliary",
+          "text": "保险检查",
+          "evidence": [
+            {
+              "cellId": "t0-r2-c0",
+              "sourceText": "保险检查"
+            }
+          ]
+        }
+      ],
+      "confidence": 0.95,
+      "issues": []
+    },
+    {
+      "id": null,
+      "aiLocalId": "S3",
+      "sourceStepLabel": "板卡供电",
+      "subject": {
+        "text": "控制板电源接口",
+        "evidence": [
+          {
+            "cellId": "t0-r3-c1",
+            "sourceText": "控制板电源接口"
+          }
+        ]
+      },
+      "action": {
+        "text": "测量控制板电源接口输出",
+        "evidence": [
+          {
+            "cellId": "t0-r3-c2",
+            "sourceText": "测量控制板电源接口输出"
+          }
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "有24V输出",
+        "evidence": [
+          {
+            "cellId": "t0-r3-c3",
+            "sourceText": "有24V输出时观察控制板状态灯；无输出时更换DC/DC模块。"
+          }
+        ]
+      },
+      "branches": [
+        {
+          "condition": "有24V输出",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepId": "S4",
+            "text": null,
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r3-c3",
+              "sourceText": "有24V输出时观察控制板状态灯"
+            }
+          ],
+          "confidence": 0.95,
+          "issues": []
+        },
+        {
+          "condition": "无输出",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepId": null,
+            "text": "更换DC/DC模块",
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r3-c3",
+              "sourceText": "无输出时更换DC/DC模块"
+            }
+          ],
+          "confidence": 0.95,
+          "issues": []
+        }
+      ],
+      "context": [
+        {
+          "role": "auxiliary",
+          "text": "板卡供电",
+          "evidence": [
+            {
+              "cellId": "t0-r3-c0",
+              "sourceText": "板卡供电"
+            }
+          ]
+        }
+      ],
+      "confidence": 0.95,
+      "issues": []
+    },
+    {
+      "id": null,
+      "aiLocalId": "S4",
+      "sourceStepLabel": "状态确认",
+      "subject": {
+        "text": "控制板状态灯",
+        "evidence": [
+          {
+            "cellId": "t0-r4-c1",
+            "sourceText": "控制板状态灯"
+          }
+        ]
+      },
+      "action": {
+        "text": "观察状态灯颜色及闪烁情况",
+        "evidence": [
+          {
+            "cellId": "t0-r4-c2",
+            "sourceText": "观察状态灯颜色及闪烁情况"
+          }
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "question": null,
+        "criterion": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板",
+        "evidence": [
+          {
+            "cellId": "t0-r4-c3",
+            "sourceText": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板。"
+          }
+        ]
+      },
+      "branches": [
+        {
+          "condition": "绿灯常亮",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepId": null,
+            "text": "设备启动正常",
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r4-c3",
+              "sourceText": "绿灯常亮表示设备启动正常"
+            }
+          ],
+          "confidence": 0.9,
+          "issues": [
+            {
+              "code": "MULTI_STATE_LAST_STEP",
+              "severity": "info",
+              "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达"
+            }
+          ]
+        },
+        {
+          "condition": "红灯常亮",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepId": null,
+            "text": "更换控制板",
+            "candidateStepIds": []
+          },
+          "evidence": [
+            {
+              "cellId": "t0-r4-c3",
+              "sourceText": "红灯常亮时更换控制板"
+            }
+          ],
+          "confidence": 0.9,
+          "issues": [
+            {
+              "code": "MULTI_STATE_LAST_STEP",
+              "severity": "info",
+              "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达"
+            }
+          ]
+        }
+      ],
+      "context": [
+        {
+          "role": "auxiliary",
+          "text": "状态确认",
+          "evidence": [
+            {
+              "cellId": "t0-r4-c0",
+              "sourceText": "状态确认"
+            }
+          ]
+        }
+      ],
+      "confidence": 0.9,
+      "issues": [
+        {
+          "code": "AUXILIARY_CONTEXT_PRESERVED",
+          "severity": "info",
+          "message": "状态灯颜色/闪烁观察结果作为多状态判据保留于 decision.criterion"
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "code": "AUXILIARY_CONTEXT_PRESERVED",
+      "severity": "info",
+      "message": "表头列'项目'内容作为辅助上下文保留于各 Step.context"
+    }
+  ]
+}

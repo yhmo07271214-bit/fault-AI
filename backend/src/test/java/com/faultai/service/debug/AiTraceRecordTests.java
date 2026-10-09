@@ -14,6 +14,7 @@ class AiTraceRecordTests {
     @Test
     void capturesComparableRequestProviderUsageAndIdDiagnostics() throws Exception {
         AiTraceRecord trace = new AiTraceRecord(true, true, "request-1", "WORD", "06.docx");
+        trace.semanticMode("minimal");
         trace.requestContext("qwen3.8-max", "medium", null, "PT300S", "semantic-draft-v2.5");
         trace.requestPayload("system", "user {\"steps\":[]}", "{\"steps\":[]}", "{\"type\":\"object\"}");
         trace.providerStarted();
@@ -23,6 +24,8 @@ class AiTraceRecordTests {
         trace.inspectWordIds(mapper.readTree("{\"steps\":[{\"aiLocalId\":\"A\",\"branches\":[{\"target\":{\"type\":\"step\",\"stepId\":\"B\"}}]},{\"aiLocalId\":\"A\"},{\"aiLocalId\":\" bad id \"},{}]}"));
 
         assertThat(trace.summary()).containsEntry("inputTokens", 10L).containsEntry("outputTokens", 4L).containsEntry("reasoningTokens", 3L).containsEntry("totalTokens", 14L);
+        assertThat(trace.summary()).containsEntry("semanticMode", "minimal");
+        assertThat(trace.tokenUsageLine()).contains("AI_INPUT_TOKENS=10", "AI_OUTPUT_TOKENS=4", "AI_REASONING_TOKENS=3", "AI_TOTAL_TOKENS=14");
         assertThat(trace.summary()).containsEntry("duplicateIdCount", 1).containsEntry("invalidIdCount", 1).containsEntry("missingIdCount", 1).containsEntry("brokenReferenceCount", 1);
         assertThat(trace.summary().get("providerRequestFingerprint")).isInstanceOf(String.class).asString().hasSize(64);
         assertThat(trace.summary()).containsEntry("temperatureSource", "PROVIDER_DEFAULT");

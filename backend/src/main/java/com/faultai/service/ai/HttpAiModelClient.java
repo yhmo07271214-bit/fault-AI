@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 /** OpenAI-compatible Responses API transport; model details stay in environment configuration. */
 @Component
 public class HttpAiModelClient implements AiModelClient {
+    private enum OutputContract { LEGACY, MINIMAL }
     private static final Logger log = LoggerFactory.getLogger(HttpAiModelClient.class);
     private static final Set<String> REASONING_EFFORTS = Set.of("none", "minimal", "low", "medium", "high", "xhigh", "max");
     private final AiProperties properties;
@@ -41,8 +42,18 @@ public class HttpAiModelClient implements AiModelClient {
 
     @Override
     public String recognize(PromptDefinition prompt, ParsedDocumentResponse document) {
+        return recognizeStructured(prompt, document, OutputContract.LEGACY);
+    }
+
+    @Override
+    public String recognizeMinimal(PromptDefinition prompt, ParsedDocumentResponse document) {
+        return recognizeStructured(prompt, document, OutputContract.MINIMAL);
+    }
+
+    private String recognizeStructured(PromptDefinition prompt, ParsedDocumentResponse document, OutputContract contract) {
         AiProperties.ModelProfile profile = properties.getText();
         AiTraceRecord aiTrace = AiTraceContext.current();
+        if (aiTrace != null) aiTrace.semanticMode(contract.name().toLowerCase(Locale.ROOT));
         if (aiTrace != null) aiTrace.requestContext(profile.getModel(), traceReasoningEffort(profile), profile.getTemperature(), profile.getTimeout(), prompt.version());
         if (!isConfigured(profile)) {
             if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", new AiNotConfiguredException());
@@ -56,7 +67,7 @@ public class HttpAiModelClient implements AiModelClient {
             RecognitionTimingCollector timing = DebugTraceContext.timing();
             if (trace != null) {
                 trace.stage(2, "AI_REQUEST_CONFIG");
-                trace.line("AI_ROUTE=text\nAI_MODEL=" + profile.getModel() + "\nAI_BASE_URL_HOST=" + DebugTrace.hostOnly(profile.getBaseUrl())
+                trace.line("AI_ROUTE=text\nSEMANTIC_MODE=" + contract.name().toLowerCase(Locale.ROOT) + "\nAI_MODEL=" + profile.getModel() + "\nAI_BASE_URL_HOST=" + DebugTrace.hostOnly(profile.getBaseUrl())
                         + "\nAI_INPUT_MODE=" + profile.getInputMode() + "\nAI_REASONING_EFFORT=" + loggedReasoningEffort(profile)
                         + "\ntemperature=" + loggedTemperature(profile) + "\ntimeout=" + profile.getTimeout() + "\npromptVersion=" + prompt.version()
                         + "\nAPI_KEY=<not logged>");
@@ -64,7 +75,9 @@ public class HttpAiModelClient implements AiModelClient {
             ObjectNode requestBody = objectMapper.createObjectNode();
             requestBody.put("model", profile.getModel());
             if (!usesAlibabaResponsesApi(profile)) requestBody.put("store", false);
-            JsonNode schema = FaultSemanticDraftSchema.json(objectMapper);
+            JsonNode schema = contract == OutputContract.MINIMAL
+                    ? FaultSemanticAiDraftSchema.json(objectMapper) : FaultSemanticDraftSchema.json(objectMapper);
+            String schemaName = contract == OutputContract.MINIMAL ? "fault_semantic_ai_draft" : "fault_semantic_draft";
             if (usesAlibabaResponsesApi(profile)) {
                 requestBody.put("reasoning_effort", validatedReasoningEffort(profile));
             } else if (sendsReasoningEffort(profile)) {
@@ -86,7 +99,7 @@ public class HttpAiModelClient implements AiModelClient {
                 ObjectNode responseFormat = requestBody.putObject("response_format");
                 responseFormat.put("type", "json_schema");
                 ObjectNode jsonSchema = responseFormat.putObject("json_schema");
-                jsonSchema.put("name", "fault_semantic_draft");
+                jsonSchema.put("name", schemaName);
                 jsonSchema.put("strict", true);
                 jsonSchema.set("schema", schema);
             } else {
@@ -95,7 +108,7 @@ public class HttpAiModelClient implements AiModelClient {
                 addMessage(input, "user", documentPrompt);
                 ObjectNode format = requestBody.putObject("text").putObject("format");
                 format.put("type", "json_schema");
-                format.put("name", "fault_semantic_draft");
+                format.put("name", schemaName);
                 // DeepSeek's Responses API accepts JSON Schema but does not document the OpenAI-specific strict field.
                 if (!usesDeepSeekResponsesApi(profile)) {
                     format.put("strict", true);
@@ -133,7 +146,6 @@ public class HttpAiModelClient implements AiModelClient {
             if (timing != null) timing.aiCallEnd();
             if (aiTrace != null) {
                 aiTrace.providerCompleted(response.statusCode(), response.body());
-                try { aiTrace.tokenUsage(objectMapper.readTree(response.body())); } catch (Exception ignored) { }
             }
             if (trace != null) {
                 trace.stage(4, "RAW_AI_PROVIDER_RESPONSE");
@@ -147,9 +159,14 @@ public class HttpAiModelClient implements AiModelClient {
                 if (aiTrace != null) aiTrace.fail("PROVIDER_CALL", exception);
                 throw exception;
             }
+            JsonNode providerJson = objectMapper.readTree(response.body());
+            if (aiTrace != null) {
+                aiTrace.tokenUsage(providerJson);
+                if (trace != null) trace.line(aiTrace.tokenUsageLine());
+            }
             log.info("AI invocation completed request_time={} elapsed_ms={} model={}", requestTime,
                     Duration.ofNanos(System.nanoTime() - startedAtNanos).toMillis(), profile.getModel());
-            String rawModelResponse = extractOutputText(objectMapper.readTree(response.body()), profile);
+            String rawModelResponse = extractOutputText(providerJson, profile);
             if (aiTrace != null) aiTrace.rawModelResponse(rawModelResponse);
             return rawModelResponse;
         } catch (AiServiceException exception) {

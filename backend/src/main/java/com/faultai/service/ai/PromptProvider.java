@@ -11,8 +11,10 @@ import org.springframework.util.StringUtils;
 @Component
 public class PromptProvider {
     private static final String TABLE_RESOURCE = "prompts/fault-table-prompt.yml";
+    private static final String MINIMAL_TABLE_RESOURCE = "prompts/fault-table-minimal-prompt.yml";
     private static final String VISION_RESOURCE = "prompts/fault-vision-prompt.yml";
     private final PromptDefinition tablePrompt;
+    private final PromptDefinition minimalTablePrompt;
     private final PromptDefinition visionPrompt;
 
     public PromptProvider() {
@@ -20,13 +22,20 @@ public class PromptProvider {
     }
 
     PromptProvider(Resource tableResource, Resource visionResource) {
+        this(tableResource, new ClassPathResource(MINIMAL_TABLE_RESOURCE), visionResource);
+    }
+
+    PromptProvider(Resource tableResource, Resource minimalTableResource, Resource visionResource) {
         tablePrompt = load(tableResource, "{{documentJson}}");
+        minimalTablePrompt = load(minimalTableResource, "{{documentJson}}");
         visionPrompt = load(visionResource, "{{fileName}}");
     }
 
     public PromptDefinition tablePrompt() {
         return tablePrompt;
     }
+
+    public PromptDefinition minimalTablePrompt() { return minimalTablePrompt; }
 
     public PromptDefinition visionPrompt() {
         return visionPrompt;

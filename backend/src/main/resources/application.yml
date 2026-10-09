@@ -11,6 +11,7 @@ server:
   error:
     include-message: never
 ai:
+  semantic-mode: ${AI_SEMANTIC_MODE:legacy}
   trace:
     enabled: ${AI_TRACE_ENABLED:true}
     raw-enabled: ${AI_TRACE_RAW_ENABLED:true}

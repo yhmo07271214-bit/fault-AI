@@ -1,0 +1,927 @@
+{
+  "documentId": "e16439a3-7116-412f-a118-2a3fbb3479a4",
+  "fileName": "06_合并表头_状态分支.docx",
+  "fileSize": 37764,
+  "tableCount": 1,
+  "blocks": [
+    {
+      "blockId": "p-000",
+      "type": "paragraph",
+      "order": 0,
+      "text": "综合状态判定表"
+    },
+    {
+      "blockId": "p-001",
+      "type": "paragraph",
+      "order": 1,
+      "text": "故障代码：T06-01"
+    },
+    {
+      "blockId": "p-002",
+      "type": "paragraph",
+      "order": 2,
+      "text": "故障描述：信号处理链路异常"
+    },
+    {
+      "blockId": "t-000",
+      "type": "table",
+      "order": 3,
+      "tableIndex": 0,
+      "rowCount": 7,
+      "columnCount": 8,
+      "rows": [
+        {
+          "rowIndex": 0,
+          "cells": [
+            {
+              "cellId": "t0-r0-c0",
+              "rowIndex": 0,
+              "columnIndex": 0,
+              "text": "步骤",
+              "paragraphs": [
+                "步骤"
+              ],
+              "rowSpan": 2,
+              "colSpan": 1,
+              "merged": true,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": "restart",
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c1",
+              "rowIndex": 0,
+              "columnIndex": 1,
+              "text": "检测信息",
+              "paragraphs": [
+                "检测信息"
+              ],
+              "rowSpan": 1,
+              "colSpan": 3,
+              "merged": true,
+              "rawMerge": {
+                "gridSpan": 3,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c4",
+              "rowIndex": 0,
+              "columnIndex": 4,
+              "text": "结果处理",
+              "paragraphs": [
+                "结果处理"
+              ],
+              "rowSpan": 1,
+              "colSpan": 4,
+              "merged": true,
+              "rawMerge": {
+                "gridSpan": 4,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "cells": [
+            {
+              "cellId": "t0-r1-c1",
+              "rowIndex": 1,
+              "columnIndex": 1,
+              "text": "对象",
+              "paragraphs": [
+                "对象"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c2",
+              "rowIndex": 1,
+              "columnIndex": 2,
+              "text": "方法",
+              "paragraphs": [
+                "方法"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c3",
+              "rowIndex": 1,
+              "columnIndex": 3,
+              "text": "判据",
+              "paragraphs": [
+                "判据"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c4",
+              "rowIndex": 1,
+              "columnIndex": 4,
+              "text": "状态A",
+              "paragraphs": [
+                "状态A"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c5",
+              "rowIndex": 1,
+              "columnIndex": 5,
+              "text": "状态B",
+              "paragraphs": [
+                "状态B"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c6",
+              "rowIndex": 1,
+              "columnIndex": 6,
+              "text": "状态C",
+              "paragraphs": [
+                "状态C"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c7",
+              "rowIndex": 1,
+              "columnIndex": 7,
+              "text": "其他",
+              "paragraphs": [
+                "其他"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "cells": [
+            {
+              "cellId": "t0-r2-c0",
+              "rowIndex": 2,
+              "columnIndex": 0,
+              "text": "1",
+              "paragraphs": [
+                "1"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c1",
+              "rowIndex": 2,
+              "columnIndex": 1,
+              "text": "信号输入端",
+              "paragraphs": [
+                "信号输入端"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c2",
+              "rowIndex": 2,
+              "columnIndex": 2,
+              "text": "用示波器观察输入波形",
+              "paragraphs": [
+                "用示波器观察输入波形"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c3",
+              "rowIndex": 2,
+              "columnIndex": 3,
+              "text": "幅值2V±0.2V",
+              "paragraphs": [
+                "幅值2V±0.2V"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c4",
+              "rowIndex": 2,
+              "columnIndex": 4,
+              "text": "波形正常：检查滤波模块",
+              "paragraphs": [
+                "波形正常：检查滤波模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c5",
+              "rowIndex": 2,
+              "columnIndex": 5,
+              "text": "无波形：检查前级线缆",
+              "paragraphs": [
+                "无波形：检查前级线缆"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c6",
+              "rowIndex": 2,
+              "columnIndex": 6,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c7",
+              "rowIndex": 2,
+              "columnIndex": 7,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "cells": [
+            {
+              "cellId": "t0-r3-c0",
+              "rowIndex": 3,
+              "columnIndex": 0,
+              "text": "2",
+              "paragraphs": [
+                "2"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c1",
+              "rowIndex": 3,
+              "columnIndex": 1,
+              "text": "滤波模块",
+              "paragraphs": [
+                "滤波模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c2",
+              "rowIndex": 3,
+              "columnIndex": 2,
+              "text": "观察模块输出波形",
+              "paragraphs": [
+                "观察模块输出波形"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c3",
+              "rowIndex": 3,
+              "columnIndex": 3,
+              "text": "无明显失真",
+              "paragraphs": [
+                "无明显失真"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c4",
+              "rowIndex": 3,
+              "columnIndex": 4,
+              "text": "正弦波：检查放大模块",
+              "paragraphs": [
+                "正弦波：检查放大模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c5",
+              "rowIndex": 3,
+              "columnIndex": 5,
+              "text": "削顶：更换滤波模块",
+              "paragraphs": [
+                "削顶：更换滤波模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c6",
+              "rowIndex": 3,
+              "columnIndex": 6,
+              "text": "杂波明显：检查接地",
+              "paragraphs": [
+                "杂波明显：检查接地"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c7",
+              "rowIndex": 3,
+              "columnIndex": 7,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "cells": [
+            {
+              "cellId": "t0-r4-c0",
+              "rowIndex": 4,
+              "columnIndex": 0,
+              "text": "3",
+              "paragraphs": [
+                "3"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c1",
+              "rowIndex": 4,
+              "columnIndex": 1,
+              "text": "放大模块",
+              "paragraphs": [
+                "放大模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c2",
+              "rowIndex": 4,
+              "columnIndex": 2,
+              "text": "测量输出功率",
+              "paragraphs": [
+                "测量输出功率"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c3",
+              "rowIndex": 4,
+              "columnIndex": 3,
+              "text": "≥10W",
+              "paragraphs": [
+                "≥10W"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c4",
+              "rowIndex": 4,
+              "columnIndex": 4,
+              "text": "达到要求：链路工作正常",
+              "paragraphs": [
+                "达到要求：链路工作正常"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c5",
+              "rowIndex": 4,
+              "columnIndex": 5,
+              "text": "不足10W：更换放大模块",
+              "paragraphs": [
+                "不足10W：更换放大模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c6",
+              "rowIndex": 4,
+              "columnIndex": 6,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r4-c7",
+              "rowIndex": 4,
+              "columnIndex": 7,
+              "text": "测试前预热5分钟",
+              "paragraphs": [
+                "测试前预热5分钟"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "cells": [
+            {
+              "cellId": "t0-r5-c0",
+              "rowIndex": 5,
+              "columnIndex": 0,
+              "text": "4",
+              "paragraphs": [
+                "4"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c1",
+              "rowIndex": 5,
+              "columnIndex": 1,
+              "text": "前级线缆",
+              "paragraphs": [
+                "前级线缆"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c2",
+              "rowIndex": 5,
+              "columnIndex": 2,
+              "text": "检查线缆连接并测量通断",
+              "paragraphs": [
+                "检查线缆连接并测量通断"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c3",
+              "rowIndex": 5,
+              "columnIndex": 3,
+              "text": "连接可靠、导通",
+              "paragraphs": [
+                "连接可靠、导通"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c4",
+              "rowIndex": 5,
+              "columnIndex": 4,
+              "text": "恢复连接后检查信号输入端",
+              "paragraphs": [
+                "恢复连接后检查信号输入端"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c5",
+              "rowIndex": 5,
+              "columnIndex": 5,
+              "text": "线缆断路：更换线缆",
+              "paragraphs": [
+                "线缆断路：更换线缆"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c6",
+              "rowIndex": 5,
+              "columnIndex": 6,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r5-c7",
+              "rowIndex": 5,
+              "columnIndex": 7,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 6,
+          "cells": [
+            {
+              "cellId": "t0-r6-c0",
+              "rowIndex": 6,
+              "columnIndex": 0,
+              "text": "5",
+              "paragraphs": [
+                "5"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c1",
+              "rowIndex": 6,
+              "columnIndex": 1,
+              "text": "接地",
+              "paragraphs": [
+                "接地"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c2",
+              "rowIndex": 6,
+              "columnIndex": 2,
+              "text": "检查接地点紧固状态",
+              "paragraphs": [
+                "检查接地点紧固状态"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c3",
+              "rowIndex": 6,
+              "columnIndex": 3,
+              "text": "接触可靠",
+              "paragraphs": [
+                "接触可靠"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c4",
+              "rowIndex": 6,
+              "columnIndex": 4,
+              "text": "重新检查滤波模块输出",
+              "paragraphs": [
+                "重新检查滤波模块输出"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c5",
+              "rowIndex": 6,
+              "columnIndex": 5,
+              "text": "接地松动：重新紧固后检查滤波模块输出",
+              "paragraphs": [
+                "接地松动：重新紧固后检查滤波模块输出"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c6",
+              "rowIndex": 6,
+              "columnIndex": 6,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r6-c7",
+              "rowIndex": 6,
+              "columnIndex": 7,
+              "text": "",
+              "paragraphs": [
+                ""
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "blockId": "p-003",
+      "type": "paragraph",
+      "order": 4,
+      "text": ""
+    }
+  ]
+}

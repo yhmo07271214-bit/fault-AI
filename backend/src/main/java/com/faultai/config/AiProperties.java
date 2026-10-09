@@ -5,6 +5,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "ai")
 public class AiProperties {
+    public enum SemanticMode { LEGACY, MINIMAL }
+
+    /** Word semantic output contract; legacy remains the default. */
+    private SemanticMode semanticMode = SemanticMode.LEGACY;
     /** Used by Word/table semantic recognition. */
     private ModelProfile text = new ModelProfile();
     /** Used by native image semantic recognition. */
@@ -12,6 +16,8 @@ public class AiProperties {
 
     public ModelProfile getText() { return text; }
     public void setText(ModelProfile text) { this.text = text; }
+    public SemanticMode getSemanticMode() { return semanticMode; }
+    public void setSemanticMode(SemanticMode semanticMode) { this.semanticMode = semanticMode; }
     public ModelProfile getVision() { return vision; }
     public void setVision(ModelProfile vision) { this.vision = vision; }
 

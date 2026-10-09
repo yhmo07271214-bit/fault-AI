@@ -36,6 +36,8 @@ mvn spring-boot:run
 
 AI 通过两套独立的后端环境变量配置，并按识别功能自动路由：表格/Word 使用 `AI_TEXT_BASE_URL`、`AI_TEXT_API_KEY`、`AI_TEXT_MODEL`、`AI_TEXT_TIMEOUT`、`AI_TEXT_INPUT_MODE`、`AI_TEXT_REASONING_EFFORT` 和可选的 `AI_TEXT_TEMPERATURE`；图片使用对应的 `AI_VISION_*` 变量（另可设 `AI_VISION_IMAGE_INPUT_SUPPORTED=false` 禁用图片输入）。两套配置在服务启动时同时加载，使用功能时不需要切换配置或重启。旧版单套 `AI_*` 配置仍被两条链路作为回退配置兼容，以免既有部署无法启动；要启用自动分流，需同时提供 `AI_TEXT_*` 与 `AI_VISION_*`。默认使用 `structured` 模式；目前 `hybrid` 会明确回退为结构化输入。使用 DeepSeek Responses API 时，`AI_REASONING_EFFORT` 可为 `none`、`low`、`high` 或 `max`，默认 `low`。每次调用会在后端应用日志记录路由类型、model、实际 reasoning_effort、temperature（未配置时标记为 `not_configured`）、input_mode、prompt_version 和耗时；不记录 API Key、Word 原文或模型完整响应。
 
+Word 语义输出契约由 `ai.semantic-mode`（环境变量 `AI_SEMANTIC_MODE`）控制，默认 `legacy`，可显式设为 `minimal` 做最小输出实验，设回 `legacy` 即恢复原契约。`minimal` 使用独立 Prompt 和 Schema，模型结果经 `SemanticDraftExpander` 后进入原有后半段；AI 输入、模型和 reasoning effort 均沿用现有配置。性能对比可查看 debug trace 中的 `SEMANTIC_MODE`、`AI_PROVIDER`、token usage、`AI_RESPONSE_PARSE`、`SEMANTIC_EXPAND` 和后续构建阶段耗时。
+
 ## 当前未实现
 
 - Fault XML 生成和 XSD 校验。

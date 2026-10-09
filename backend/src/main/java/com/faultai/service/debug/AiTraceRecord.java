@@ -38,7 +38,7 @@ public final class AiTraceRecord {
     }
 
     private void putNullDefaults() {
-        for (String field : List.of("model", "reasoningEffort", "temperature", "timeout", "promptVersion", "providerStartAt", "providerEndAt",
+        for (String field : List.of("semanticMode", "model", "reasoningEffort", "temperature", "timeout", "promptVersion", "providerStartAt", "providerEndAt",
                 "providerMs", "httpStatus", "providerRequestSuccess", "inputTokens", "outputTokens", "reasoningTokens", "totalTokens",
                 "rawResponseChars", "rawResponseSha256", "responseJsonParseSuccess", "responseJsonParseMs", "semanticDraftBuildSuccess",
                 "semanticDraftBuildMs", "validationSuccess", "validationMs", "missingIdCount", "blankIdCount", "duplicateIdCount",
@@ -57,6 +57,7 @@ public final class AiTraceRecord {
 
     public boolean enabled() { return enabled; }
     public boolean rawEnabled() { return rawEnabled; }
+    public void semanticMode(String mode) { summary.put("semanticMode", mode); }
     Map<String, Object> summary() { return summary; }
     Map<String, Object> detail() { return detail; }
 
@@ -156,6 +157,13 @@ public final class AiTraceRecord {
         if (summary.get("reasoningTokens") == null) summary.put("reasoningTokens", firstNumber(usage.path("completion_tokens_details"), "reasoning_tokens", "reasoningTokens"));
         if (summary.get("reasoningTokens") == null) summary.put("reasoningTokens", number(usage, "reasoning_tokens", "reasoningTokens"));
         summary.put("totalTokens", number(usage, "total_tokens", "totalTokens"));
+    }
+
+    public String tokenUsageLine() {
+        return "AI_INPUT_TOKENS=" + summary.get("inputTokens")
+                + "\nAI_OUTPUT_TOKENS=" + summary.get("outputTokens")
+                + "\nAI_REASONING_TOKENS=" + summary.get("reasoningTokens")
+                + "\nAI_TOTAL_TOKENS=" + summary.get("totalTokens");
     }
 
     private Long number(JsonNode node, String first, String second) { return firstNumber(node, first, second); }

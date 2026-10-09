@@ -1,0 +1,671 @@
+{
+  "documentSummary": {
+    "faultCode": "T04-01",
+    "faultDescription": "控制板无响应"
+  },
+  "entryStepId": "FSTEP-STEP-T0-R1-C2",
+  "isolationSteps": [
+    {
+      "id": "FSTEP-STEP-T0-R1-C2",
+      "sourceSemanticStepId": "STEP-T0-R1-C2",
+      "actions": [
+        {
+          "text": "机柜电源输入端：测量输入端交流电压",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c1",
+              "sourceText": "机柜电源输入端"
+            },
+            {
+              "cellId": "t0-r1-c2",
+              "sourceText": "测量输入端交流电压"
+            }
+          ]
+        }
+      ],
+      "question": {
+        "text": "电压满足要求",
+        "sourceType": "CRITERION",
+        "sourceRefs": [
+          {
+            "cellId": "t0-r1-c3",
+            "sourceText": "电压满足要求时检查保险模块；无输入电压时检查外部供电。"
+          }
+        ]
+      },
+      "answer": {
+        "type": "YES_NO",
+        "yesAnswer": {
+          "sourceCondition": "电压满足要求",
+          "targetRefId": "FSTEP-STEP-T0-R2-C2",
+          "targetType": "STEP",
+          "candidateStepIds": [],
+          "reviewStatus": "READY",
+          "reviewIssues": [],
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c3",
+              "sourceText": "电压满足要求时检查保险模块"
+            }
+          ]
+        },
+        "noAnswer": {
+          "sourceCondition": "无输入电压",
+          "targetRefId": "FEND-STEP-T0-R1-C2-B1",
+          "targetType": "END",
+          "candidateStepIds": [],
+          "reviewStatus": "READY",
+          "reviewIssues": [],
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c3",
+              "sourceText": "无输入电压时检查外部供电"
+            }
+          ]
+        },
+        "choices": []
+      },
+      "reviewStatus": "READY",
+      "reviewIssues": [],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c1",
+          "sourceText": "机柜电源输入端"
+        },
+        {
+          "cellId": "t0-r1-c2",
+          "sourceText": "测量输入端交流电压"
+        },
+        {
+          "cellId": "t0-r1-c3",
+          "sourceText": "电压满足要求时检查保险模块；无输入电压时检查外部供电。"
+        }
+      ]
+    },
+    {
+      "id": "FSTEP-STEP-T0-R2-C2",
+      "sourceSemanticStepId": "STEP-T0-R2-C2",
+      "actions": [
+        {
+          "text": "保险模块：检查保险丝通断及接触状态",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c1",
+              "sourceText": "保险模块"
+            },
+            {
+              "cellId": "t0-r2-c2",
+              "sourceText": "检查保险丝通断及接触状态"
+            }
+          ]
+        }
+      ],
+      "question": {
+        "text": "保险正常",
+        "sourceType": "CRITERION",
+        "sourceRefs": [
+          {
+            "cellId": "t0-r2-c3",
+            "sourceText": "保险正常时检查控制板电源；保险熔断时更换保险丝。"
+          }
+        ]
+      },
+      "answer": {
+        "type": "YES_NO",
+        "yesAnswer": {
+          "sourceCondition": "保险正常",
+          "targetRefId": "FSTEP-STEP-T0-R3-C2",
+          "targetType": "STEP",
+          "candidateStepIds": [],
+          "reviewStatus": "READY",
+          "reviewIssues": [],
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c3",
+              "sourceText": "保险正常时检查控制板电源"
+            }
+          ]
+        },
+        "noAnswer": {
+          "sourceCondition": "保险熔断",
+          "targetRefId": "FEND-STEP-T0-R2-C2-B1",
+          "targetType": "END",
+          "candidateStepIds": [],
+          "reviewStatus": "READY",
+          "reviewIssues": [],
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c3",
+              "sourceText": "保险熔断时更换保险丝"
+            }
+          ]
+        },
+        "choices": []
+      },
+      "reviewStatus": "READY",
+      "reviewIssues": [],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "保险模块"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "检查保险丝通断及接触状态"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "保险正常时检查控制板电源；保险熔断时更换保险丝。"
+        }
+      ]
+    },
+    {
+      "id": "FSTEP-STEP-T0-R3-C2",
+      "sourceSemanticStepId": "STEP-T0-R3-C2",
+      "actions": [
+        {
+          "text": "测量控制板电源接口输出",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c1",
+              "sourceText": "控制板电源接口"
+            },
+            {
+              "cellId": "t0-r3-c2",
+              "sourceText": "测量控制板电源接口输出"
+            }
+          ]
+        }
+      ],
+      "question": {
+        "text": "有24V输出",
+        "sourceType": "CRITERION",
+        "sourceRefs": [
+          {
+            "cellId": "t0-r3-c3",
+            "sourceText": "有24V输出时观察控制板状态灯；无输出时更换DC/DC模块。"
+          }
+        ]
+      },
+      "answer": {
+        "type": "YES_NO",
+        "yesAnswer": {
+          "sourceCondition": "有24V输出",
+          "targetRefId": "FSTEP-STEP-T0-R4-C2",
+          "targetType": "STEP",
+          "candidateStepIds": [],
+          "reviewStatus": "READY",
+          "reviewIssues": [],
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c3",
+              "sourceText": "有24V输出时观察控制板状态灯"
+            }
+          ]
+        },
+        "noAnswer": {
+          "sourceCondition": "无输出",
+          "targetRefId": "FEND-STEP-T0-R3-C2-B1",
+          "targetType": "END",
+          "candidateStepIds": [],
+          "reviewStatus": "READY",
+          "reviewIssues": [],
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c3",
+              "sourceText": "无输出时更换DC/DC模块"
+            }
+          ]
+        },
+        "choices": []
+      },
+      "reviewStatus": "READY",
+      "reviewIssues": [],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "控制板电源接口"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "测量控制板电源接口输出"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "有24V输出时观察控制板状态灯；无输出时更换DC/DC模块。"
+        }
+      ]
+    },
+    {
+      "id": "FSTEP-STEP-T0-R4-C2",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "actions": [
+        {
+          "text": "控制板状态灯：观察状态灯颜色及闪烁情况",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c1",
+              "sourceText": "控制板状态灯"
+            },
+            {
+              "cellId": "t0-r4-c2",
+              "sourceText": "观察状态灯颜色及闪烁情况"
+            }
+          ]
+        }
+      ],
+      "question": {
+        "text": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板",
+        "sourceType": "CRITERION",
+        "sourceRefs": [
+          {
+            "cellId": "t0-r4-c3",
+            "sourceText": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板。"
+          }
+        ]
+      },
+      "answer": {
+        "type": "CHOICES",
+        "yesAnswer": null,
+        "noAnswer": null,
+        "choices": [
+          {
+            "sourceCondition": "绿灯常亮",
+            "targetRefId": "FEND-STEP-T0-R4-C2-B0",
+            "targetType": "END",
+            "candidateStepIds": [],
+            "reviewStatus": "REVIEW_REQUIRED",
+            "reviewIssues": [
+              {
+                "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+                "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+                "sourceSemanticStepId": "STEP-T0-R4-C2",
+                "branchIndex": 0,
+                "sourceRefs": [
+                  {
+                    "cellId": "t0-r4-c3",
+                    "sourceText": "绿灯常亮表示设备启动正常"
+                  }
+                ],
+                "relatedText": null,
+                "candidateTargetIds": []
+              }
+            ],
+            "sourceRefs": [
+              {
+                "cellId": "t0-r4-c3",
+                "sourceText": "绿灯常亮表示设备启动正常"
+              }
+            ]
+          },
+          {
+            "sourceCondition": "红灯常亮",
+            "targetRefId": "FEND-STEP-T0-R4-C2-B1",
+            "targetType": "END",
+            "candidateStepIds": [],
+            "reviewStatus": "REVIEW_REQUIRED",
+            "reviewIssues": [
+              {
+                "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+                "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+                "sourceSemanticStepId": "STEP-T0-R4-C2",
+                "branchIndex": 1,
+                "sourceRefs": [
+                  {
+                    "cellId": "t0-r4-c3",
+                    "sourceText": "红灯常亮时更换控制板"
+                  }
+                ],
+                "relatedText": null,
+                "candidateTargetIds": []
+              }
+            ],
+            "sourceRefs": [
+              {
+                "cellId": "t0-r4-c3",
+                "sourceText": "红灯常亮时更换控制板"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewStatus": "REVIEW_REQUIRED",
+      "reviewIssues": [
+        {
+          "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+          "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+          "sourceSemanticStepId": "STEP-T0-R4-C2",
+          "branchIndex": 0,
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c3",
+              "sourceText": "绿灯常亮表示设备启动正常"
+            }
+          ],
+          "relatedText": null,
+          "candidateTargetIds": []
+        },
+        {
+          "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+          "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+          "sourceSemanticStepId": "STEP-T0-R4-C2",
+          "branchIndex": 1,
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c3",
+              "sourceText": "红灯常亮时更换控制板"
+            }
+          ],
+          "relatedText": null,
+          "candidateTargetIds": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c1",
+          "sourceText": "控制板状态灯"
+        },
+        {
+          "cellId": "t0-r4-c2",
+          "sourceText": "观察状态灯颜色及闪烁情况"
+        },
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板。"
+        }
+      ]
+    }
+  ],
+  "procedureEnds": [
+    {
+      "id": "FEND-STEP-T0-R1-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R1-C2",
+      "sourceBranchIndex": 1,
+      "heading": "结束",
+      "actions": [
+        {
+          "text": "检查外部供电",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r1-c3",
+              "sourceText": "无输入电压时检查外部供电"
+            }
+          ]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c3",
+          "sourceText": "无输入电压时检查外部供电"
+        }
+      ]
+    },
+    {
+      "id": "FEND-STEP-T0-R2-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R2-C2",
+      "sourceBranchIndex": 1,
+      "heading": "结束",
+      "actions": [
+        {
+          "text": "更换保险丝",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r2-c3",
+              "sourceText": "保险熔断时更换保险丝"
+            }
+          ]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "保险熔断时更换保险丝"
+        }
+      ]
+    },
+    {
+      "id": "FEND-STEP-T0-R3-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R3-C2",
+      "sourceBranchIndex": 1,
+      "heading": "结束",
+      "actions": [
+        {
+          "text": "更换DC/DC模块",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r3-c3",
+              "sourceText": "无输出时更换DC/DC模块"
+            }
+          ]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "无输出时更换DC/DC模块"
+        }
+      ]
+    },
+    {
+      "id": "FEND-STEP-T0-R4-C2-B0",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "sourceBranchIndex": 0,
+      "heading": "结束",
+      "actions": [
+        {
+          "text": "设备启动正常",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c3",
+              "sourceText": "绿灯常亮表示设备启动正常"
+            }
+          ]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "绿灯常亮表示设备启动正常"
+        }
+      ]
+    },
+    {
+      "id": "FEND-STEP-T0-R4-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "sourceBranchIndex": 1,
+      "heading": "结束",
+      "actions": [
+        {
+          "text": "更换控制板",
+          "sourceRefs": [
+            {
+              "cellId": "t0-r4-c3",
+              "sourceText": "红灯常亮时更换控制板"
+            }
+          ]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "红灯常亮时更换控制板"
+        }
+      ]
+    }
+  ],
+  "unmappedItems": [],
+  "reviewIssues": [
+    {
+      "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+      "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+      "sourceSemanticStepId": null,
+      "branchIndex": null,
+      "sourceRefs": [],
+      "relatedText": null,
+      "candidateTargetIds": []
+    },
+    {
+      "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+      "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "branchIndex": 0,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "绿灯常亮表示设备启动正常"
+        }
+      ],
+      "relatedText": null,
+      "candidateTargetIds": []
+    },
+    {
+      "code": "UNCLASSIFIED_SEMANTIC_ISSUE",
+      "message": "末步存在多状态结果（绿灯常亮/红灯常亮），采用 choice 表达",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "branchIndex": 1,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "红灯常亮时更换控制板"
+        }
+      ],
+      "relatedText": null,
+      "candidateTargetIds": []
+    }
+  ],
+  "sourceMap": [
+    {
+      "faultDraftId": "FEND-STEP-T0-R1-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R1-C2",
+      "sourceBranchIndex": 1,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c3",
+          "sourceText": "无输入电压时检查外部供电"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FEND-STEP-T0-R2-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R2-C2",
+      "sourceBranchIndex": 1,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "保险熔断时更换保险丝"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FEND-STEP-T0-R3-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R3-C2",
+      "sourceBranchIndex": 1,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "无输出时更换DC/DC模块"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FEND-STEP-T0-R4-C2-B0",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "sourceBranchIndex": 0,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "绿灯常亮表示设备启动正常"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FEND-STEP-T0-R4-C2-B1",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "sourceBranchIndex": 1,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "红灯常亮时更换控制板"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FSTEP-STEP-T0-R1-C2",
+      "sourceSemanticStepId": "STEP-T0-R1-C2",
+      "sourceBranchIndex": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r1-c1",
+          "sourceText": "机柜电源输入端"
+        },
+        {
+          "cellId": "t0-r1-c2",
+          "sourceText": "测量输入端交流电压"
+        },
+        {
+          "cellId": "t0-r1-c3",
+          "sourceText": "电压满足要求时检查保险模块；无输入电压时检查外部供电。"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FSTEP-STEP-T0-R2-C2",
+      "sourceSemanticStepId": "STEP-T0-R2-C2",
+      "sourceBranchIndex": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r2-c1",
+          "sourceText": "保险模块"
+        },
+        {
+          "cellId": "t0-r2-c2",
+          "sourceText": "检查保险丝通断及接触状态"
+        },
+        {
+          "cellId": "t0-r2-c3",
+          "sourceText": "保险正常时检查控制板电源；保险熔断时更换保险丝。"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FSTEP-STEP-T0-R3-C2",
+      "sourceSemanticStepId": "STEP-T0-R3-C2",
+      "sourceBranchIndex": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r3-c1",
+          "sourceText": "控制板电源接口"
+        },
+        {
+          "cellId": "t0-r3-c2",
+          "sourceText": "测量控制板电源接口输出"
+        },
+        {
+          "cellId": "t0-r3-c3",
+          "sourceText": "有24V输出时观察控制板状态灯；无输出时更换DC/DC模块。"
+        }
+      ]
+    },
+    {
+      "faultDraftId": "FSTEP-STEP-T0-R4-C2",
+      "sourceSemanticStepId": "STEP-T0-R4-C2",
+      "sourceBranchIndex": null,
+      "sourceRefs": [
+        {
+          "cellId": "t0-r4-c1",
+          "sourceText": "控制板状态灯"
+        },
+        {
+          "cellId": "t0-r4-c2",
+          "sourceText": "观察状态灯颜色及闪烁情况"
+        },
+        {
+          "cellId": "t0-r4-c3",
+          "sourceText": "绿灯常亮表示设备启动正常；红灯常亮时更换控制板。"
+        }
+      ]
+    }
+  ],
+  "status": "REVIEW_REQUIRED",
+  "fingerprint": "215f012969fb05387cf969560cc7e6f2a94e45e051417dba856d672a9b0d444e"
+}

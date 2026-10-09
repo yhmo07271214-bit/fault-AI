@@ -36,6 +36,7 @@ public final class RecognitionTimingCollector {
         log("AI_CALL_END", aiProviderTotalMs); log("AI_PROVIDER", aiProviderTotalMs); log("AI_RETURNED_LOCAL_PROCESSING_START", 0);
     }
     public void aiResponseParse(long value) { aiResponseParseMs += value; log("AI_RESPONSE_PARSE", value); }
+    public void semanticExpand(long value) { log("SEMANTIC_EXPAND", value); }
     public void semanticStableId(long value) { semanticStableIdMs = value; log("SEMANTIC_STABLE_ID", value); }
     public void semanticValidation(long value) { semanticValidationMs = value; log("SEMANTIC_VALIDATION", value); }
     public void faultDraftBuild(long value) { faultDraftBuildMs = value; log("FAULT_DRAFT_BUILD", value); }

@@ -1,0 +1,470 @@
+{
+  "documentId": "761893f3-e02f-4aee-a77f-2225ffafc5a3",
+  "fileName": "01_改表头_二分支隐式关系.docx",
+  "fileSize": 37442,
+  "tableCount": 1,
+  "blocks": [
+    {
+      "blockId": "p-000",
+      "type": "paragraph",
+      "order": 0,
+      "text": "故障排查记录"
+    },
+    {
+      "blockId": "p-001",
+      "type": "paragraph",
+      "order": 1,
+      "text": "故障代码：T01-01"
+    },
+    {
+      "blockId": "p-002",
+      "type": "paragraph",
+      "order": 2,
+      "text": "故障描述：设备无法正常上电"
+    },
+    {
+      "blockId": "t-000",
+      "type": "table",
+      "order": 3,
+      "tableIndex": 0,
+      "rowCount": 4,
+      "columnCount": 6,
+      "rows": [
+        {
+          "rowIndex": 0,
+          "cells": [
+            {
+              "cellId": "t0-r0-c0",
+              "rowIndex": 0,
+              "columnIndex": 0,
+              "text": "序号",
+              "paragraphs": [
+                "序号"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c1",
+              "rowIndex": 0,
+              "columnIndex": 1,
+              "text": "检测对象",
+              "paragraphs": [
+                "检测对象"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c2",
+              "rowIndex": 0,
+              "columnIndex": 2,
+              "text": "检查方法",
+              "paragraphs": [
+                "检查方法"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c3",
+              "rowIndex": 0,
+              "columnIndex": 3,
+              "text": "判据",
+              "paragraphs": [
+                "判据"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c4",
+              "rowIndex": 0,
+              "columnIndex": 4,
+              "text": "符合",
+              "paragraphs": [
+                "符合"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r0-c5",
+              "rowIndex": 0,
+              "columnIndex": 5,
+              "text": "不符合",
+              "paragraphs": [
+                "不符合"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "cells": [
+            {
+              "cellId": "t0-r1-c0",
+              "rowIndex": 1,
+              "columnIndex": 0,
+              "text": "1",
+              "paragraphs": [
+                "1"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c1",
+              "rowIndex": 1,
+              "columnIndex": 1,
+              "text": "控制机柜输入电源",
+              "paragraphs": [
+                "控制机柜输入电源"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c2",
+              "rowIndex": 1,
+              "columnIndex": 2,
+              "text": "使用万用表测量 L1-L2、L2-L3、L1-L3 线电压",
+              "paragraphs": [
+                "使用万用表测量 L1-L2、L2-L3、L1-L3 线电压"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c3",
+              "rowIndex": 1,
+              "columnIndex": 3,
+              "text": "380V±10%",
+              "paragraphs": [
+                "380V±10%"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c4",
+              "rowIndex": 1,
+              "columnIndex": 4,
+              "text": "检查主电源指示灯",
+              "paragraphs": [
+                "检查主电源指示灯"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r1-c5",
+              "rowIndex": 1,
+              "columnIndex": 5,
+              "text": "检查配电柜供电",
+              "paragraphs": [
+                "检查配电柜供电"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "cells": [
+            {
+              "cellId": "t0-r2-c0",
+              "rowIndex": 2,
+              "columnIndex": 0,
+              "text": "2",
+              "paragraphs": [
+                "2"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c1",
+              "rowIndex": 2,
+              "columnIndex": 1,
+              "text": "主电源指示灯",
+              "paragraphs": [
+                "主电源指示灯"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c2",
+              "rowIndex": 2,
+              "columnIndex": 2,
+              "text": "观察机柜面板主电源指示灯状态",
+              "paragraphs": [
+                "观察机柜面板主电源指示灯状态"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c3",
+              "rowIndex": 2,
+              "columnIndex": 3,
+              "text": "绿色常亮",
+              "paragraphs": [
+                "绿色常亮"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c4",
+              "rowIndex": 2,
+              "columnIndex": 4,
+              "text": "检查24V电源模块",
+              "paragraphs": [
+                "检查24V电源模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r2-c5",
+              "rowIndex": 2,
+              "columnIndex": 5,
+              "text": "更换主电源模块",
+              "paragraphs": [
+                "更换主电源模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "cells": [
+            {
+              "cellId": "t0-r3-c0",
+              "rowIndex": 3,
+              "columnIndex": 0,
+              "text": "3",
+              "paragraphs": [
+                "3"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c1",
+              "rowIndex": 3,
+              "columnIndex": 1,
+              "text": "24V电源模块",
+              "paragraphs": [
+                "24V电源模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c2",
+              "rowIndex": 3,
+              "columnIndex": 2,
+              "text": "测量模块输出端电压",
+              "paragraphs": [
+                "测量模块输出端电压"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c3",
+              "rowIndex": 3,
+              "columnIndex": 3,
+              "text": "24V±1V",
+              "paragraphs": [
+                "24V±1V"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c4",
+              "rowIndex": 3,
+              "columnIndex": 4,
+              "text": "设备上电正常",
+              "paragraphs": [
+                "设备上电正常"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            },
+            {
+              "cellId": "t0-r3-c5",
+              "rowIndex": 3,
+              "columnIndex": 5,
+              "text": "更换24V电源模块",
+              "paragraphs": [
+                "更换24V电源模块"
+              ],
+              "rowSpan": 1,
+              "colSpan": 1,
+              "merged": false,
+              "rawMerge": {
+                "gridSpan": null,
+                "verticalMerge": null,
+                "horizontalMerge": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "blockId": "p-003",
+      "type": "paragraph",
+      "order": 4,
+      "text": ""
+    }
+  ]
+}

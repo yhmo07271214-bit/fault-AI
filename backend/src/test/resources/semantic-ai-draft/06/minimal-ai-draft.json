@@ -1,0 +1,313 @@
+{
+  "documentSummary": {
+    "faultCode": "T06-01",
+    "faultDescription": "信号处理链路异常"
+  },
+  "steps": [
+    {
+      "stepNo": 1,
+      "subject": {
+        "text": "信号输入端",
+        "cellIds": [
+          "t0-r2-c1"
+        ]
+      },
+      "action": {
+        "text": "用示波器观察输入波形",
+        "cellIds": [
+          "t0-r2-c2"
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "question": null,
+        "criterion": "幅值2V±0.2V",
+        "cellIds": [
+          "t0-r2-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "波形正常",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 2,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r2-c4"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "无波形",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 4,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r2-c5"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 2,
+      "subject": {
+        "text": "滤波模块",
+        "cellIds": [
+          "t0-r3-c1"
+        ]
+      },
+      "action": {
+        "text": "观察模块输出波形",
+        "cellIds": [
+          "t0-r3-c2"
+        ]
+      },
+      "decision": {
+        "type": "choice",
+        "question": null,
+        "criterion": "无明显失真",
+        "cellIds": [
+          "t0-r3-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "正弦波",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 3,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r3-c4"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "削顶",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "更换滤波模块",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r3-c5"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "杂波明显",
+          "answerRole": null,
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 5,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r3-c6"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 3,
+      "subject": {
+        "text": "放大模块",
+        "cellIds": [
+          "t0-r4-c1"
+        ]
+      },
+      "action": {
+        "text": "测量输出功率",
+        "cellIds": [
+          "t0-r4-c2"
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "≥10W",
+        "cellIds": [
+          "t0-r4-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "达到要求",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "链路工作正常",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r4-c4"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "不足10W",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "更换放大模块",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r4-c5"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 4,
+      "subject": {
+        "text": "前级线缆",
+        "cellIds": [
+          "t0-r5-c1"
+        ]
+      },
+      "action": {
+        "text": "检查线缆连接并测量通断",
+        "cellIds": [
+          "t0-r5-c2"
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "连接可靠、导通",
+        "cellIds": [
+          "t0-r5-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "连接可靠、导通",
+          "answerRole": "yes",
+          "transitionAction": {
+            "text": "恢复连接",
+            "cellIds": [
+              "t0-r5-c4"
+            ]
+          },
+          "target": {
+            "type": "step",
+            "stepNo": 1,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r5-c4"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "线缆断路",
+          "answerRole": "no",
+          "transitionAction": null,
+          "target": {
+            "type": "end",
+            "stepNo": null,
+            "text": "更换线缆",
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r5-c5"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    },
+    {
+      "stepNo": 5,
+      "subject": {
+        "text": "接地",
+        "cellIds": [
+          "t0-r6-c1"
+        ]
+      },
+      "action": {
+        "text": "检查接地点紧固状态",
+        "cellIds": [
+          "t0-r6-c2"
+        ]
+      },
+      "decision": {
+        "type": "yesNo",
+        "question": null,
+        "criterion": "接触可靠",
+        "cellIds": [
+          "t0-r6-c3"
+        ]
+      },
+      "branches": [
+        {
+          "condition": "接触可靠",
+          "answerRole": "yes",
+          "transitionAction": null,
+          "target": {
+            "type": "step",
+            "stepNo": 2,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r6-c4"
+          ],
+          "reviewFlags": []
+        },
+        {
+          "condition": "接地松动",
+          "answerRole": "no",
+          "transitionAction": {
+            "text": "重新紧固",
+            "cellIds": [
+              "t0-r6-c5"
+            ]
+          },
+          "target": {
+            "type": "step",
+            "stepNo": 2,
+            "text": null,
+            "candidateStepNos": []
+          },
+          "cellIds": [
+            "t0-r6-c5"
+          ],
+          "reviewFlags": []
+        }
+      ],
+      "reviewFlags": []
+    }
+  ]
+}
